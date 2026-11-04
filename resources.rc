@@ -1,0 +1,213 @@
+// Original artwork and icons; updated bilingual settings layout.
+#pragma code_page(65001)
+#include <windows.h>
+#include <commctrl.h>
+#include "battery_art.rc"
+LANGUAGE 0, 0
+LANGUAGE 0, 0
+132 2 "assets/bitmap_132.bmp"
+LANGUAGE 0, 0
+133 2 "assets/bitmap_133.bmp"
+LANGUAGE 0, 0
+140 2 "assets/bitmap_140.bmp"
+LANGUAGE 0, 0
+141 2 "assets/bitmap_141.bmp"
+LANGUAGE 0, 0
+142 2 "assets/bitmap_142.bmp"
+LANGUAGE 0, 0
+143 2 "assets/bitmap_143.bmp"
+LANGUAGE 0, 0
+144 2 "assets/bitmap_144.bmp"
+LANGUAGE 0, 0
+145 2 "assets/bitmap_145.bmp"
+LANGUAGE 0, 0
+146 2 "assets/bitmap_146.bmp"
+LANGUAGE 0, 0
+147 2 "assets/bitmap_147.bmp"
+LANGUAGE 0, 0
+150 2 "assets/bitmap_150.bmp"
+LANGUAGE 0, 0
+151 2 "assets/bitmap_151.bmp"
+LANGUAGE 0, 0
+152 2 "assets/bitmap_152.bmp"
+LANGUAGE 0, 0
+153 2 "assets/bitmap_153.bmp"
+LANGUAGE 0, 0
+154 2 "assets/bitmap_154.bmp"
+LANGUAGE 0, 0
+155 2 "assets/bitmap_155.bmp"
+LANGUAGE 0, 0
+156 2 "assets/bitmap_156.bmp"
+LANGUAGE 0, 0
+157 2 "assets/bitmap_157.bmp"
+LANGUAGE 0, 0
+161 2 "assets/bitmap_161.bmp"
+LANGUAGE 0, 0
+101 DIALOGEX 0, 0, 250, 196
+STYLE DS_SETFONT | DS_CONTROL | WS_CHILD
+EXSTYLE WS_EX_CONTROLPARENT
+CAPTION "设置"
+FONT 9, "Segoe UI", 400, 0, 1
+BEGIN
+    CONTROL "提示位置", -1, "Button", 0x50000007, 10, 8, 74, 64, 0x00000000
+    CONTROL "", 1003, "Button", 0x50010009, 26, 26, 12, 10, 0x00000000
+    CONTROL "", 1004, "Button", 0x50010009, 50, 26, 12, 10, 0x00000000
+    CONTROL "", 1005, "Button", 0x50010009, 74, 26, 12, 10, 0x00000000
+    CONTROL "", 1006, "Button", 0x50010009, 26, 42, 12, 10, 0x00000000
+    CONTROL "", 1007, "Button", 0x50010009, 50, 42, 12, 10, 0x00000000
+    CONTROL "", 1008, "Button", 0x50010009, 74, 42, 12, 10, 0x00000000
+    CONTROL "", 1009, "Button", 0x50010009, 26, 58, 12, 10, 0x00000000
+    CONTROL "", 1010, "Button", 0x50010009, 50, 58, 12, 10, 0x00000000
+    CONTROL "", 1011, "Button", 0x50010009, 74, 58, 12, 10, 0x00000000
+    CONTROL "使用第二套托盘图标", 1025, "Button", 0x50010003, 94, 12, 146, 14, 0x00000000
+    CONTROL "Caps Lock 声音提示", 1022, "Button", 0x50010003, 94, 30, 146, 14, 0x00000000
+    CONTROL "显示锁定键和音量提示", 1024, "Button", 0x50010003, 94, 48, 146, 14, 0x00000000
+    CONTROL "自定义图片", 1021, "Button", 0x50010003, 94, 66, 146, 14, 0x00000000
+    CONTROL "开机启动", 1023, "Button", 0x50010003, 10, 80, 108, 14, 0x00000000
+    CONTROL "启动时开启 Num Lock", 1034, "Button", 0x50010003, 128, 80, 112, 14, 0x00000000
+    CONTROL "任务栏滚轮调节音量", 1026, "Button", 0x50010003, 10, 98, 108, 14, 0x00000000
+    CONTROL "Scroll Lock 切换静音", 1032, "Button", 0x50010003, 128, 98, 112, 14, 0x00000000
+    CONTROL "双击 Ctrl 查看锁定键状态", 1020, "Button", 0x50010003, 10, 120, 230, 14, 0x00000000
+    CONTROL "使用左 Ctrl（取消勾选则使用右 Ctrl）", 1033, "Button", 0x50010003, 22, 138, 218, 14, 0x00000000
+END
+LANGUAGE 0, 0
+104 DIALOGEX 0, 0, 290, 246
+STYLE DS_SETFONT | DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "设置"
+FONT 9, "Segoe UI", 400, 0, 1
+BEGIN
+    CONTROL "", 1090, "SysTabControl32", WS_TABSTOP, 6, 6, 278, 206
+    PUSHBUTTON "应用", 3, 114, 220, 50, 16
+    DEFPUSHBUTTON "确定", 1, 172, 220, 50, 16
+    PUSHBUTTON "取消", 2, 230, 220, 50, 16
+END
+LANGUAGE 0, 0
+105 DIALOGEX 0, 0, 420, 242
+STYLE DS_SETFONT | WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME
+EXSTYLE WS_EX_TOOLWINDOW
+CAPTION "设备电量"
+FONT 9, "Segoe UI", 400, 0, 1
+BEGIN
+    CONTROL "", 1200, "SysListView32", WS_TABSTOP | WS_BORDER | LVS_REPORT | LVS_SINGLESEL | LVS_SHOWSELALWAYS, 6, 6, 408, 190
+    LTEXT "", 1201, 6, 201, 408, 14
+    PUSHBUTTON "刷新", 1202, 6, 219, 58, 16
+    PUSHBUTTON "暂停采集", 1203, 70, 219, 75, 16
+    PUSHBUTTON "关闭", 2, 350, 219, 62, 16
+END
+LANGUAGE 0, 0
+102 DIALOGEX 0, 0, 81, 90
+STYLE 0x80000242
+EXSTYLE 0x00000080
+FONT 8, "黑体", 700, 0, 134
+BEGIN
+END
+LANGUAGE 0, 0
+103 DIALOGEX 0, 0, 250, 116
+STYLE DS_SETFONT | DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "关于 TrayIndicator"
+FONT 9, "Segoe UI", 400, 0, 1
+BEGIN
+    ICON 113, 1044, 10, 10, 24, 24
+    LTEXT "TrayIndicator", 1045, 44, 10, 196, 14
+    LTEXT "", 1046, 44, 28, 196, 12
+    LTEXT "开发：LmTec", 1040, 10, 10, 230, 12
+    LTEXT "基于：KeyboardIndicator", 1041, 10, 28, 230, 12
+    LTEXT "", 1042, 10, 46, 230, 42
+    DEFPUSHBUTTON "确定", 1, 190, 96, 50, 16
+END
+LANGUAGE 0, 0
+111 ICON "assets/icon_111.ico"
+LANGUAGE 0, 0
+112 ICON "assets/icon_112.ico"
+LANGUAGE 0, 0
+113 ICON "assets/icon_113.ico"
+LANGUAGE 0, 0
+114 ICON "assets/icon_114.ico"
+LANGUAGE 0, 0
+115 ICON "assets/icon_115.ico"
+LANGUAGE 0, 0
+116 ICON "assets/icon_116.ico"
+LANGUAGE 0, 0
+117 ICON "assets/icon_117.ico"
+LANGUAGE 0, 0
+118 ICON "assets/icon_118.ico"
+LANGUAGE 0, 0
+120 ICON "assets/icon_120.ico"
+LANGUAGE 0, 0
+121 ICON "assets/icon_121.ico"
+LANGUAGE 0, 0
+122 ICON "assets/icon_122.ico"
+LANGUAGE 0, 0
+123 ICON "assets/icon_123.ico"
+LANGUAGE 0, 0
+124 ICON "assets/icon_124.ico"
+LANGUAGE 0, 0
+125 ICON "assets/icon_125.ico"
+LANGUAGE 0, 0
+126 ICON "assets/icon_126.ico"
+LANGUAGE 0, 0
+127 ICON "assets/icon_127.ico"
+LANGUAGE 4, 2
+1 VERSIONINFO
+ FILEVERSION 1, 0, 0, 0
+ PRODUCTVERSION 1, 0, 0, 0
+ FILEFLAGSMASK 0x17
+ FILEFLAGS 0x0
+ FILEOS 0x4
+ FILETYPE 0x1
+ FILESUBTYPE 0x0
+BEGIN
+ BLOCK "StringFileInfo"
+ BEGIN
+  BLOCK "000004b0"
+  BEGIN
+   VALUE "Comments", "TrayIndicator" "\0"
+   VALUE "CompanyName", "流氓工作室" "\0"
+   VALUE "FileDescription", "TrayIndicator" "\0"
+   VALUE "FileVersion", "1.0.0.0" "\0"
+   VALUE "InternalName", "TrayIndicator" "\0"
+   VALUE "LegalCopyright", "Copyright (C) 2009-2010" "\0"
+   VALUE "OriginalFilename", "TrayIndicator.exe" "\0"
+   VALUE "ProductName", "TrayIndicator" "\0"
+   VALUE "ProductVersion", "1.0.0.0" "\0"
+  END
+ END
+ BLOCK "VarFileInfo"
+ BEGIN
+  VALUE "Translation", 0, 1200
+ END
+END
+
+LANGUAGE 0, 0
+4000 RCDATA "assets/keysentry/LICENSE.txt"
+
+LANGUAGE 0, 0
+3100 ICON "assets/caplocknumlock/CapsLockOn.ico"
+
+LANGUAGE 0, 0
+3101 ICON "assets/caplocknumlock/CapsLockOff.ico"
+
+LANGUAGE 0, 0
+3102 ICON "assets/caplocknumlock/CapsLockOff_Light.ico"
+
+LANGUAGE 0, 0
+3103 ICON "assets/caplocknumlock/NumLockOn.ico"
+
+LANGUAGE 0, 0
+3104 ICON "assets/caplocknumlock/NumLockOff.ico"
+
+LANGUAGE 0, 0
+3105 ICON "assets/caplocknumlock/NumLockOff_Light.ico"
+
+LANGUAGE 0, 0
+3106 ICON "assets/caplocknumlock/ScrollLockOn.ico"
+
+LANGUAGE 0, 0
+3107 ICON "assets/caplocknumlock/ScrollLockOff.ico"
+
+LANGUAGE 0, 0
+3108 ICON "assets/caplocknumlock/ScrollLockOff_Light.ico"
+
+LANGUAGE 0, 0
+4001 RCDATA "assets/caplocknumlock/LICENSE.txt"
+4002 RCDATA "licenses/JXT-Lock-Indicator/LICENSE.txt"

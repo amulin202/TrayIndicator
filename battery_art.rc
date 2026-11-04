@@ -1,0 +1,14 @@
+// Pictograms rendered directly from HaloBattery halo/icons.py (MIT).
+// Copyright (c) 2026 Halo Battery contributors. See assets/halobattery/LICENSE.txt.
+LANGUAGE 0, 0
+2000 RCDATA "assets/halobattery/bluetooth_dark.png"
+2001 RCDATA "assets/halobattery/mouse_dark.png"
+2002 RCDATA "assets/halobattery/keyboard_dark.png"
+2003 RCDATA "assets/halobattery/headset_dark.png"
+2004 RCDATA "assets/halobattery/gamepad_dark.png"
+2016 RCDATA "assets/halobattery/bluetooth_light.png"
+2017 RCDATA "assets/halobattery/mouse_light.png"
+2018 RCDATA "assets/halobattery/keyboard_light.png"
+2019 RCDATA "assets/halobattery/headset_light.png"
+2020 RCDATA "assets/halobattery/gamepad_light.png"
+2200 RCDATA "assets/halobattery/LICENSE.txt"

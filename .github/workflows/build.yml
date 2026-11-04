@@ -1,0 +1,46 @@
+name: 构建 TrayIndicator
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - '**/*.md'
+  pull_request:
+    paths-ignore:
+      - '**/*.md'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Release / ${{ matrix.platform }}
+    runs-on: windows-2025
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [x86, x64]
+    steps:
+      - name: 获取源码
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: 配置 Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+      - name: 构建并运行电量模块测试
+        shell: pwsh
+        run: ./build.ps1 -Configuration Release -Platform ${{ matrix.platform }} -BatteryTests
+      - name: 上传程序和第三方许可
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: TrayIndicator-${{ matrix.platform }}
+          if-no-files-found: error
+          path: |
+            bin/${{ matrix.platform }}/TrayIndicator.exe
+            README.md
+            THIRD_PARTY_NOTICES.md
+            assets/halobattery/LICENSE.txt
+            assets/caplocknumlock/LICENSE.txt
+            assets/keysentry/LICENSE.txt
+            licenses/

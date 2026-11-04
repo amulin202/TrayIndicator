@@ -1,0 +1,36 @@
+# Build outputs and local runtime data
+/obj/
+/bin/
+/.vs/
+/.vscode/
+*.user
+*.suo
+*.obj
+*.res
+*.exe
+*.dll
+*.pdb
+*.ilk
+__pycache__/
+*.py[cod]
+
+# Original binary analysis, local hardware captures and historical test outputs
+/analysis/
+/verification/
+/docs/2026-11-03_*.md
+/docs/scope.md
+/assets/*.bin
+
+# Local configuration and generated data; examples remain tracked
+/config.ini
+/skin/
+/battery-history.json
+/hidden-windows.txt
+
+# Reverse engineering databases
+*.i64
+*.id0
+*.id1
+*.id2
+*.nam
+*.til

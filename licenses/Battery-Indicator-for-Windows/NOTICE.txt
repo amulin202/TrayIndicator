@@ -1,0 +1,11 @@
+项目：Battery-Indicator-for-Windows
+来源：https://github.com/ParvShah2001/Battery-Indicator-for-Windows
+核查日期：2026-11-04
+
+该项目 README 的 License 小节声明采用 MIT License，并链接根目录 LICENSE。
+本次核查的本地源码未包含该文件；GitHub 仓库许可证接口返回 HTTP 404。
+因此这里不补写、猜测或替换其原始许可证及著作权声明。
+
+TrayIndicator 参考其设备面板、全局快捷键和阈值交互设计，以原生 Win32 实现；
+未复制其设备 profiles、厂商协议、应用图标或完整设备采集实现。
+其余已随附的第三方许可证见项目根目录 THIRD_PARTY_NOTICES.md。
