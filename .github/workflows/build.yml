@@ -1,4 +1,4 @@
-name: 构建 TrayIndicator
+name: 构建并发布 TrayIndicator
 
 on:
   push:
@@ -40,3 +40,27 @@ jobs:
             assets/caplocknumlock/LICENSE.txt
             assets/keysentry/LICENSE.txt
             licenses/
+
+  publish:
+    name: 发布 GitHub Release
+    needs: build
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: windows-2025
+    permissions:
+      contents: write
+    concurrency:
+      group: trayindicator-release-main
+      cancel-in-progress: false
+    steps:
+      - name: 获取发布脚本
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: 下载两种架构的构建产物
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: TrayIndicator-*
+          path: ${{ runner.temp }}/artifacts
+      - name: 打包并发布到 Releases
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./tools/publish_release.ps1 -ArtifactDirectory "$env:RUNNER_TEMP/artifacts" -OutputDirectory "$env:RUNNER_TEMP/release"

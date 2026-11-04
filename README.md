@@ -92,8 +92,10 @@ Fn 拦截只适用于 Windows 能收到的系统 Fn 事件。由键盘固件内�
 
 桌面交互验证脚本位于 `tools/verify_*.py`，需要交互式 Windows 桌面及对应 Python 依赖；涉及按键、音量、窗口隐藏的检查应在可控桌面执行。历史分析与本机测试产物不加入源码仓库。
 
-## 自动构建
+## 自动构建与 Release 发布
 
-[GitHub Actions 工作流](.github/workflows/build.yml) 对 x86 / x64 分别执行 Release 构建和电量模块测试，并上传程序、README 和第三方许可文件。每次推送到 `main`（包括仅修改 Markdown 文档）均自动构建，也支持 Pull Request 以及 Actions 页面手动运行。
+[GitHub Actions 工作流](.github/workflows/build.yml) 对 x86 / x64 分别执行 Release 构建和电量模块测试。每次推送到 `main`（包括仅修改 Markdown 文档）均自动构建；两种架构全部成功后，自动发布到仓库的 **Releases** 页面，提供独立 EXE、包含 README 和许可证的 ZIP 完整包，以及 SHA-256 校验文件。
 
-本地提交不会触发 GitHub Actions。工作流需在后续推送至 GitHub 后生效；自动构建不执行桌面交互测试，也不自动发布 Release。
+Release 版本取自 EXE 的版本资源。新版本首次发布使用 `v版本号` 标签；同版本后续推送使用 `v版本号-build.构建号` 区分，保留已发布版本对应的源码。也支持 Actions 页面手动运行；Pull Request 仅构建和测试，不发布 Release。
+
+本地提交需推送后才会触发工作流。自动构建不执行桌面交互测试。
