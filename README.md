@@ -1,19 +1,8 @@
 # TrayIndicator
+由于工作用笔记本没有CapsLK指示灯，家里台式机键盘没有NUM指示灯，网上很多软件都有类似功能，但是喜欢KeyboardIndicator小巧简单及交互显示图标，于是基于KeyboardIndicator进行修复改造，借鉴其他开源项目部分功能。
 
 Windows 托盘工具：显示键盘锁定键状态、外接设备电量与系统音量，并提供按键禁用和老板键。基于 KeyboardIndicator 的行为还原，以原生 Win32 / C++20 实现，内置简体中文与 English。
 
-- 版本：**1.0.0.0**，关于窗口读取 EXE 版本资源。
-- 应用程序公司：**流氓工作室**。
-- 系统：Windows 10 / 11，提供 x86、x64 两种独立 EXE，静态链接 C/C++ 运行库。
-- 项目地址：[amulin202/TrayIndicator](https://github.com/amulin202/TrayIndicator)。
-
-## 开始使用
-
-构建后运行 `bin\x64\TrayIndicator.exe` 或 `bin\x86\TrayIndicator.exe`。程序以单实例驻留系统托盘；双击托盘图标或通过右键菜单打开设置。
-
-设置统一为 **常规、浮层、托盘、电量、按键、老板键** 六个页签，窗口尺寸一致。“应用”保存并立即生效，窗口继续保持打开；“确定”保存后关闭；“取消”放弃上次应用之后尚未保存的修改。
-
-默认提示位置为右下角，已有位置配置会保留。通过托盘菜单的“语言 / Language”切换简体中文与 English，已打开的设置和关于窗口同步更新。
 
 ## 当前功能
 
@@ -70,7 +59,7 @@ Fn 拦截只适用于 Windows 能收到的系统 Fn 事件。由键盘固件内�
 | [KeySentry](https://github.com/dojosoft/KeySentry) | 按键禁用、自定义捕获、老板键及窗口恢复、物理静音状态提示 | [MIT 原文](assets/keysentry/LICENSE.txt) |
 | [Battery-Indicator-for-Windows](https://github.com/ParvShah2001/Battery-Indicator-for-Windows) | 设备面板、全局快捷键和低电量阈值交互设计 | 上游声明 MIT，但未提供可取得的 LICENSE 文件；见[核查说明](licenses/Battery-Indicator-for-Windows/NOTICE.txt) |
 
-完整说明见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。公司字段不改变原版资源与第三方项目的版权归属。BT-Charge-Indicator、ModelStatusMonitor 仅参与过分析，没有作为当前移植成果列入。
+完整说明见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 
 ## 配置与数据
 
