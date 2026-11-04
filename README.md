@@ -94,6 +94,6 @@ Fn 拦截只适用于 Windows 能收到的系统 Fn 事件。由键盘固件内�
 
 ## 自动构建
 
-[GitHub Actions 工作流](.github/workflows/build.yml) 对 x86 / x64 分别执行 Release 构建和电量模块测试，并上传程序、README 和第三方许可文件。支持推送到 `main`、Pull Request 以及 Actions 页面手动运行；仅修改 Markdown 文档时跳过自动构建。
+[GitHub Actions 工作流](.github/workflows/build.yml) 对 x86 / x64 分别执行 Release 构建和电量模块测试，并上传程序、README 和第三方许可文件。每次推送到 `main`（包括仅修改 Markdown 文档）均自动构建，也支持 Pull Request 以及 Actions 页面手动运行。
 
 本地提交不会触发 GitHub Actions。工作流需在后续推送至 GitHub 后生效；自动构建不执行桌面交互测试，也不自动发布 Release。
