@@ -65,6 +65,7 @@ try {
         if ($LASTEXITCODE -ne 0) { throw "Compilation or linking failed for $architecture." }
         Verify-PeBinary -Path $executable -ExpectedArch $architecture
         if ($BatteryTests) {
+            if (!(Test-Path 'tests\battery_tests.cpp')) { throw 'tests\battery_tests.cpp not found.' }
             $testBinary = Join-Path $intermediate 'battery_tests.exe'
             $testFlags = $flags | Where-Object { $_ -ne '/DNDEBUG' }
             $testObjects = @('battery_devices','battery_policy','battery_icons','battery_history','battery_hid','battery_mobile','tones','config','overlay','advanced_ui','privacy','audio') | ForEach-Object { Join-Path $intermediate "${_}.obj" }

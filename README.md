@@ -51,8 +51,6 @@ Fn 拦截只适用于 Windows 能收到的系统 Fn 事件。由键盘固件内�
   - `hidden-windows.txt`：老板键窗口恢复记录。
   - `profiles\*.json`（可选）：外部 HID Feature Report 外设配置。
 
-仓库 [examples](examples/) 中提供完整配置示例。验证工具使用 `TRAYINDICATOR_CONFIG_PATH` 与 `TRAYINDICATOR_DATA_DIR` 隔离测试配置和数据。
-
 ## 从源码构建
 
 需要 Windows、Visual Studio 2022 或更新版本的“使用 C++ 的桌面开发”组件与 Windows SDK，无其他外部依赖。
@@ -63,13 +61,10 @@ Fn 拦截只适用于 Windows 能收到的系统 Fn 事件。由键盘固件内�
 
 # 只构建 x64
 .\build.ps1 -Platform x64
-
-# 构建并运行原生测试（电量、GATT、策略、提示音、配色、配置与浮层）
-.\build.ps1 -Platform All -BatteryTests
 ```
 
 输出为 `bin\x86\TrayIndicator.exe` 与 `bin\x64\TrayIndicator.exe`。内嵌 ComCtl32 v6 + `PerMonitorV2` + `longPathAware` 应用清单及全部图标/位图与第三方 MIT 许可文本。
 
 ## 自动构建与 Release 发布
 
-[GitHub Actions 工作流](.github/workflows/build.yml) 对 x86 / x64 分别执行 Release 构建和原生模块测试。每次推送到 `main` 均自动构建；两种架构全部成功后，自动发布到仓库的 **Releases** 页面（按 EXE 版本资源生成 `v1.1.0.0` 标签），提供独立 EXE、包含 README 和许可证的 ZIP 完整包以及 SHA-256 校验文件。
+[GitHub Actions 工作流](.github/workflows/build.yml) 对 x86 / x64 分别执行 Release 构建。每次推送到 `main` 均自动构建；两种架构全部成功后，自动发布到仓库的 **Releases** 页面（按 EXE 版本资源生成 `v1.1.0.0` 标签），提供独立 EXE、包含 README 和许可证的 ZIP 完整包以及 SHA-256 校验文件。

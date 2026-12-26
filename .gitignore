@@ -16,6 +16,8 @@ __pycache__/
 
 # Original binary analysis, local hardware captures and historical test outputs
 /tools/
+/tests/
+/examples/
 /analysis/
 /verification/
 /docs/2026-11-03_*.md
