@@ -1,4 +1,4 @@
-param(
+﻿param(
     [Parameter(Mandatory)][string]$ArtifactDirectory,
     [Parameter(Mandatory)][string]$OutputDirectory,
     [switch]$PackageOnly
@@ -64,12 +64,32 @@ if ($existing -and $existing.targetCommitish -ne $sourceCommit) {
     $tag = "v$version-build.$buildNumber"
     $existing = Read-Release $tag
 }
+$changelogSection = ''
+$changelogPath = Join-Path (Split-Path -Parent $PSScriptRoot) 'CHANGELOG.md'
+if (Test-Path -LiteralPath $changelogPath) {
+    $lines = Get-Content -LiteralPath $changelogPath -Encoding utf8
+    $headerPattern = '^##\s+v?' + [regex]::Escape($version) + '\b'
+    $collecting = $false
+    $captured = New-Object System.Collections.Generic.List[string]
+    foreach ($line in $lines) {
+        if ($line -match '^##\s+') {
+            if ($collecting) { break }
+            if ($line -match $headerPattern) { $collecting = $true; continue }
+        } elseif ($collecting) {
+            $captured.Add($line)
+        }
+    }
+    $body = ($captured -join "`n").Trim()
+    if ($body) {
+        $changelogSection = "`n`n## 更新记录`n`n$body"
+    }
+}
 $notes = @"
 ## 下载
 
 - 64 位 Windows：下载 TrayIndicator-$version-x64.exe，或包含 README 与许可证的 x64 ZIP 完整包。
 - 32 位 Windows：下载 TrayIndicator-$version-x86.exe，或对应的 x86 ZIP 完整包。
-- SHA256SUMS.txt 提供下载文件的 SHA-256 校验值。
+- SHA256SUMS.txt 提供下载文件的 SHA-256 校验值。$changelogSection
 
 ## 功能
 
