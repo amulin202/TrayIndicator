@@ -20,11 +20,7 @@ jobs:
     steps:
       - name: 获取源码
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: 配置 Python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: '3.13'
-      - name: 构建并运行电量模块测试
+      - name: 构建并运行原生测试
         shell: pwsh
         run: ./build.ps1 -Configuration Release -Platform ${{ matrix.platform }} -BatteryTests
       - name: 上传程序和第三方许可
@@ -52,7 +48,7 @@ jobs:
       group: trayindicator-release-main
       cancel-in-progress: false
     steps:
-      - name: 获取发布脚本
+      - name: 获取源码
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: 下载两种架构的构建产物
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -63,4 +59,4 @@ jobs:
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-        run: ./tools/publish_release.ps1 -ArtifactDirectory "$env:RUNNER_TEMP/artifacts" -OutputDirectory "$env:RUNNER_TEMP/release"
+        run: ./.github/scripts/publish_release.ps1 -ArtifactDirectory "$env:RUNNER_TEMP/artifacts" -OutputDirectory "$env:RUNNER_TEMP/release"

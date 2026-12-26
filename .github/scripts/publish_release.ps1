@@ -65,7 +65,8 @@ if ($existing -and $existing.targetCommitish -ne $sourceCommit) {
     $existing = Read-Release $tag
 }
 $changelogSection = ''
-$changelogPath = Join-Path (Split-Path -Parent $PSScriptRoot) 'CHANGELOG.md'
+$repoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+$changelogPath = Join-Path $repoRoot 'CHANGELOG.md'
 if (Test-Path -LiteralPath $changelogPath) {
     $lines = Get-Content -LiteralPath $changelogPath -Encoding utf8
     $headerPattern = '^##\s+v?' + [regex]::Escape($version) + '\b'

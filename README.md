@@ -55,7 +55,7 @@ Fn 拦截只适用于 Windows 能收到的系统 Fn 事件。由键盘固件内�
 
 ## 从源码构建
 
-需要 Windows、Visual Studio 2022 或更新版本的“使用 C++ 的桌面开发”组件、Windows SDK 与 Python 3。普通构建只依赖 Python 标准库。
+需要 Windows、Visual Studio 2022 或更新版本的“使用 C++ 的桌面开发”组件与 Windows SDK，无其他外部依赖。
 
 ```powershell
 # 同时构建 x86 / x64 Release
