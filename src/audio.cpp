@@ -8,129 +8,162 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <string>
 
 namespace indicator {
 namespace {
-bool ModernAudio() {
-    OSVERSIONINFOW version{sizeof(version)};
-#pragma warning(suppress: 4996)
-    return GetVersionExW(&version) && version.dwMajorVersion >= 6;
+struct AudioLock {
+    SRWLOCK& lock;
+    explicit AudioLock(SRWLOCK& l) : lock(l) { AcquireSRWLockExclusive(&lock); }
+    ~AudioLock() { ReleaseSRWLockExclusive(&lock); }
+};
+
+struct CachedEndpoint {
+    SRWLOCK lock = SRWLOCK_INIT;
+    IMMDeviceEnumerator* enumerator = nullptr;
+    IAudioEndpointVolume* volume = nullptr;
+    std::wstring deviceId;
+    DWORD threadId = 0;
+
+    void ReleaseUnlocked() {
+        if (volume) { volume->Release(); volume = nullptr; }
+        if (enumerator) { enumerator->Release(); enumerator = nullptr; }
+        deviceId.clear();
+        threadId = 0;
+    }
+
+    IAudioEndpointVolume* AcquireUnlocked(ComApartment& apartment) {
+        if (!apartment) return nullptr;
+        const DWORD tid = GetCurrentThreadId();
+        if (threadId && threadId != tid) ReleaseUnlocked();
+        if (!enumerator) {
+            if (FAILED(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_INPROC_SERVER,
+                                        IID_PPV_ARGS(&enumerator))) || !enumerator) {
+                enumerator = nullptr;
+                return nullptr;
+            }
+            threadId = tid;
+        }
+        ComPointer<IMMDevice> device;
+        if (FAILED(enumerator->GetDefaultAudioEndpoint(eRender, eConsole, device.put())) || !device) {
+            if (volume) { volume->Release(); volume = nullptr; }
+            deviceId.clear();
+            return nullptr;
+        }
+        LPWSTR rawId = nullptr;
+        std::wstring currentId;
+        if (SUCCEEDED(device->GetId(&rawId)) && rawId) {
+            currentId = rawId;
+            CoTaskMemFree(rawId);
+        }
+        if (!volume || (!currentId.empty() && currentId != deviceId)) {
+            if (volume) { volume->Release(); volume = nullptr; }
+            if (SUCCEEDED(device->Activate(__uuidof(IAudioEndpointVolume), CLSCTX_INPROC_SERVER,
+                                           nullptr, reinterpret_cast<void**>(&volume))) && volume) {
+                deviceId = currentId;
+            } else {
+                volume = nullptr;
+                deviceId.clear();
+            }
+        }
+        return volume;
+    }
+
+    void InvalidateVolumeUnlocked() {
+        if (volume) { volume->Release(); volume = nullptr; }
+        deviceId.clear();
+    }
+};
+
+CachedEndpoint& AudioCache() {
+    static CachedEndpoint cache;
+    return cache;
+}
 }
 
-class Endpoint {
-public:
-    bool Open() {
-        if (!apartment_) return false;
-        ComPointer<IMMDeviceEnumerator> enumerator;
-        if (FAILED(CoCreateInstance(__uuidof(MMDeviceEnumerator),nullptr,CLSCTX_INPROC_SERVER,
-                                   IID_PPV_ARGS(enumerator.put()))) || !enumerator) return false;
-        ComPointer<IMMDevice> device;
-        if (FAILED(enumerator->GetDefaultAudioEndpoint(eRender,eConsole,device.put())) || !device)
-            return false;
-        return SUCCEEDED(device->Activate(__uuidof(IAudioEndpointVolume),CLSCTX_INPROC_SERVER,
-                          nullptr,reinterpret_cast<void**>(volume_.put()))) && volume_;
-    }
-    IAudioEndpointVolume* operator->() const { return volume_.operator->(); }
-private:
-    ComApartment apartment_;
-    ComPointer<IAudioEndpointVolume> volume_;
-};
-
-class Mixer {
-public:
-    Mixer() { mixerOpen(&handle_,0,0,0,0); }
-    ~Mixer() { if (handle_) mixerClose(handle_); }
-    bool Control(DWORD kind,MIXERCONTROLW& control) const {
-        if (!handle_) return false;
-        MIXERLINEW line{sizeof(line)};
-        line.dwComponentType = MIXERLINE_COMPONENTTYPE_DST_SPEAKERS;
-        if (mixerGetLineInfoW(reinterpret_cast<HMIXEROBJ>(handle_),&line,
-            MIXER_OBJECTF_HMIXER | MIXER_GETLINEINFOF_COMPONENTTYPE) != MMSYSERR_NOERROR) return false;
-        MIXERLINECONTROLSW controls{sizeof(controls)};
-        controls.dwLineID = line.dwLineID;
-        controls.dwControlType = kind;
-        controls.cControls = 1;
-        controls.cbmxctrl = sizeof(control);
-        controls.pamxctrl = &control;
-        return mixerGetLineControlsW(reinterpret_cast<HMIXEROBJ>(handle_),&controls,
-            MIXER_OBJECTF_HMIXER | MIXER_GETLINECONTROLSF_ONEBYTYPE) == MMSYSERR_NOERROR;
-    }
-    bool Value(const MIXERCONTROLW& control,DWORD& value,bool write = false) const {
-        MIXERCONTROLDETAILS details{sizeof(details)};
-        details.dwControlID = control.dwControlID;
-        details.cChannels = 1;
-        details.cbDetails = sizeof(value);
-        details.paDetails = &value;
-        if (write) return mixerSetControlDetails(reinterpret_cast<HMIXEROBJ>(handle_),&details,
-                                                MIXER_OBJECTF_HMIXER) == MMSYSERR_NOERROR;
-        return mixerGetControlDetailsW(reinterpret_cast<HMIXEROBJ>(handle_),&details,
-                                       MIXER_OBJECTF_HMIXER) == MMSYSERR_NOERROR;
-    }
-private:
-    HMIXER handle_ = nullptr;
-};
+void ShutdownAudio() {
+    auto& cache = AudioCache();
+    AudioLock lock(cache.lock);
+    cache.ReleaseUnlocked();
 }
 
 bool ReadVolume(unsigned& percent) {
     percent = 0;
-    if (ModernAudio()) {
-        Endpoint endpoint;
-        float scalar = 0;
-        if (!endpoint.Open() || FAILED(endpoint->GetMasterVolumeLevelScalar(&scalar))) return false;
-        percent = static_cast<unsigned>(std::lround(std::clamp(scalar,0.0f,1.0f)*100));
-        return true;
+    ComApartment apartment;
+    auto& cache = AudioCache();
+    AudioLock lock(cache.lock);
+    auto* vol = cache.AcquireUnlocked(apartment);
+    if (!vol) return false;
+    float scalar = 0.0f;
+    if (FAILED(vol->GetMasterVolumeLevelScalar(&scalar))) {
+        cache.InvalidateVolumeUnlocked();
+        return false;
     }
-    Mixer mixer;
-    MIXERCONTROLW control{sizeof(control)};
-    DWORD value = 0;
-    if (!mixer.Control(MIXERCONTROL_CONTROLTYPE_VOLUME,control) || !control.Bounds.dwMaximum ||
-        !mixer.Value(control,value)) return false;
-    percent = static_cast<unsigned>(100ull*value/control.Bounds.dwMaximum);
-    percent = std::min(percent,100u);
+    percent = static_cast<unsigned>(std::lround(std::clamp(scalar, 0.0f, 1.0f) * 100.0f));
     return true;
 }
 
 bool StepVolume(bool up) {
-    if (ModernAudio()) {
-        Endpoint endpoint;
-        if (!endpoint.Open()) return false;
-        return SUCCEEDED(up ? endpoint->VolumeStepUp(nullptr) : endpoint->VolumeStepDown(nullptr));
+    ComApartment apartment;
+    auto& cache = AudioCache();
+    AudioLock lock(cache.lock);
+    auto* vol = cache.AcquireUnlocked(apartment);
+    if (!vol) return false;
+    const HRESULT hr = up ? vol->VolumeStepUp(nullptr) : vol->VolumeStepDown(nullptr);
+    if (FAILED(hr)) {
+        cache.InvalidateVolumeUnlocked();
+        return false;
     }
-    unsigned percent = 0;
-    if (!ReadVolume(percent)) return false;
-    percent = up ? std::min(100u,percent+5) : (percent > 5 ? percent-5 : 0);
-    Mixer mixer;
-    MIXERCONTROLW control{sizeof(control)};
-    if (!mixer.Control(MIXERCONTROL_CONTROLTYPE_VOLUME,control)) return false;
-    DWORD value = static_cast<DWORD>(static_cast<std::uint64_t>(percent)*control.Bounds.dwMaximum/100);
-    return mixer.Value(control,value,true);
+    return true;
 }
 
 bool ReadMute(bool& muted) {
     muted = false;
-    if (ModernAudio()) {
-        Endpoint endpoint;
-        BOOL value = FALSE;
-        if (!endpoint.Open() || FAILED(endpoint->GetMute(&value))) return false;
-        muted = value != FALSE;
-        return true;
+    ComApartment apartment;
+    auto& cache = AudioCache();
+    AudioLock lock(cache.lock);
+    auto* vol = cache.AcquireUnlocked(apartment);
+    if (!vol) return false;
+    BOOL value = FALSE;
+    if (FAILED(vol->GetMute(&value))) {
+        cache.InvalidateVolumeUnlocked();
+        return false;
     }
-    Mixer mixer;
-    MIXERCONTROLW control{sizeof(control)};
-    DWORD value = 0;
-    if (!mixer.Control(MIXERCONTROL_CONTROLTYPE_MUTE,control) || !mixer.Value(control,value)) return false;
-    muted = value != 0;
+    muted = value != FALSE;
     return true;
 }
 
 bool SetMute(bool muted) {
-    if (ModernAudio()) {
-        Endpoint endpoint;
-        return endpoint.Open() && SUCCEEDED(endpoint->SetMute(muted,nullptr));
+    ComApartment apartment;
+    auto& cache = AudioCache();
+    AudioLock lock(cache.lock);
+    auto* vol = cache.AcquireUnlocked(apartment);
+    if (!vol) return false;
+    if (FAILED(vol->SetMute(muted ? TRUE : FALSE, nullptr))) {
+        cache.InvalidateVolumeUnlocked();
+        return false;
     }
-    Mixer mixer;
-    MIXERCONTROLW control{sizeof(control)};
-    DWORD value = muted ? 1 : 0;
-    return mixer.Control(MIXERCONTROL_CONTROLTYPE_MUTE,control) && mixer.Value(control,value,true);
+    return true;
+}
+
+bool ReadAudioState(bool& muted, int& volumePercent) {
+    muted = false;
+    volumePercent = -1;
+    ComApartment apartment;
+    auto& cache = AudioCache();
+    AudioLock lock(cache.lock);
+    auto* vol = cache.AcquireUnlocked(apartment);
+    if (!vol) return false;
+    BOOL muteVal = FALSE;
+    if (FAILED(vol->GetMute(&muteVal))) {
+        cache.InvalidateVolumeUnlocked();
+        return false;
+    }
+    muted = muteVal != FALSE;
+    float scalar = 0.0f;
+    if (SUCCEEDED(vol->GetMasterVolumeLevelScalar(&scalar))) {
+        volumePercent = static_cast<int>(std::lround(std::clamp(scalar, 0.0f, 1.0f) * 100.0f));
+    }
+    return true;
 }
 }

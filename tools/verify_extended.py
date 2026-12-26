@@ -203,7 +203,7 @@ def run(executable,output,ui_only=False):
                 for project in ['HaloBattery','Battery-Indicator-for-Windows','CaplockNumlock','JXT-Lock-Indicator','KeySentry']:assert project in references
                 children=[];gui.EnumChildWindows(about,lambda h,_:children.append(h),None)
                 assert {gui.GetDlgCtrlID(h) for h in children}=={1,1040,1041,1042,1044,1045,1046},'About must include app icon, version, attribution and OK'
-                assert gui.GetWindowText(gui.GetDlgItem(about,1046)).endswith('1.0.0.0')
+                assert gui.GetWindowText(gui.GetDlgItem(about,1046)).endswith('1.1.0.0')
                 assert gui.SendMessage(gui.GetDlgItem(about,1044),0x171,0,0)
                 assert len(references.splitlines())==6,references
                 assert font_signature(about)==font_signature(gui.GetDlgItem(about,1040))

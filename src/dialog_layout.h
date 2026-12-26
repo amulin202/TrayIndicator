@@ -35,16 +35,31 @@ inline int TextHeight(HWND dialog,int id,int width){
     const auto measured=Measure(control,Caption(control),Units(dialog,0,0,width,0).right);
     return std::max(12,static_cast<int>((measured.bottom*8+base.bottom-1)/base.bottom));
 }
-inline void Resize(HWND dialog,int width,int height){
-    RECT client{},window{};GetClientRect(dialog,&client);GetWindowRect(dialog,&window);
-    const auto size=Units(dialog,0,0,width,height);
-    const int outerWidth=size.right+window.right-window.left-client.right,outerHeight=size.bottom+window.bottom-window.top-client.bottom;
-    int x=window.left,y=window.top;MONITORINFO monitor{};monitor.cbSize=sizeof(monitor);
-    if(GetMonitorInfoW(MonitorFromWindow(dialog,MONITOR_DEFAULTTONEAREST),&monitor)){
-        x=std::max(monitor.rcWork.left,std::min<LONG>(x,monitor.rcWork.right-outerWidth));
-        y=std::max(monitor.rcWork.top,std::min<LONG>(y,monitor.rcWork.bottom-outerHeight));
+inline void Resize(HWND dialog, int width, int height, bool bottomRight = false) {
+    RECT client{}, window{};
+    GetClientRect(dialog, &client);
+    GetWindowRect(dialog, &window);
+    const auto size = Units(dialog, 0, 0, width, height);
+    const int outerWidth = size.right + window.right - window.left - client.right;
+    const int outerHeight = size.bottom + window.bottom - window.top - client.bottom;
+    int x = window.left, y = window.top;
+    MONITORINFO monitor{};
+    monitor.cbSize = sizeof(monitor);
+    HMONITOR hMon = bottomRight
+        ? MonitorFromPoint([] { POINT p{}; GetCursorPos(&p); return p; }(), MONITOR_DEFAULTTOPRIMARY)
+        : MonitorFromWindow(dialog, MONITOR_DEFAULTTONEAREST);
+    if (GetMonitorInfoW(hMon, &monitor)) {
+        if (bottomRight) {
+            const int margin = MulDiv(10, static_cast<int>(GetDpiForWindow(dialog) ? GetDpiForWindow(dialog) : 96), 96);
+            x = monitor.rcWork.right - outerWidth - margin;
+            y = monitor.rcWork.bottom - outerHeight - margin;
+        }
+        x = std::max(monitor.rcWork.left, std::min<LONG>(x, monitor.rcWork.right - outerWidth));
+        y = std::max(monitor.rcWork.top, std::min<LONG>(y, monitor.rcWork.bottom - outerHeight));
     }
-    SetWindowPos(dialog,nullptr,x,y,outerWidth,outerHeight,SWP_NOZORDER|SWP_NOACTIVATE);
-    RedrawWindow(dialog,nullptr,nullptr,RDW_INVALIDATE|RDW_ERASE|RDW_ALLCHILDREN);
+    SetWindowPos(dialog, nullptr, x, y, outerWidth, outerHeight, SWP_NOZORDER | SWP_NOACTIVATE);
+    if (IsWindowVisible(dialog)) {
+        RedrawWindow(dialog, nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN);
+    }
 }
 }

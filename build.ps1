@@ -12,7 +12,7 @@ $devcmd = Join-Path $vsPath 'Common7\Tools\VsDevCmd.bat'
 $architectures = if ($Platform -eq 'All') { @('x86','x64') } else { @($Platform) }
 $originalEnvironment = @{}
 Get-ChildItem Env: | ForEach-Object { $originalEnvironment[$_.Name] = $_.Value }
-$sources = @('main','config','audio','battery_devices','battery_policy','battery_icons','battery_history','battery_hid','battery_mobile','advanced_ui','overlay','privacy','fn_keys')
+$sources = @('main','config','audio','tones','battery_devices','battery_policy','battery_icons','battery_history','battery_hid','battery_mobile','advanced_ui','overlay','privacy','fn_keys')
 Push-Location $projectRoot
 try {
     foreach ($architecture in $architectures) {
@@ -31,19 +31,27 @@ try {
         & rc.exe /nologo /fo $res resources.rc
         if ($LASTEXITCODE -ne 0) { throw "Resource compilation failed for $architecture." }
         $flags = @('/nologo','/MP4','/std:c++20','/utf-8','/EHsc','/W4','/DUNICODE','/D_UNICODE','/DWINVER=0x0A00','/D_WIN32_WINNT=0x0A00')
-        if ($Configuration -eq 'Release') { $flags += @('/O2','/MT','/DNDEBUG') } else { $flags += @('/Od','/Zi','/MTd') }
+        $linkFlags = @('/SUBSYSTEM:WINDOWS,6.0',"/MACHINE:$architecture",'/MANIFEST:NO','/INCREMENTAL:NO','/DYNAMICBASE','/NXCOMPAT')
+        if ($Configuration -eq 'Release') {
+            $flags += @('/O1','/Os','/GL','/Gw','/Gy','/GF','/MT','/DNDEBUG')
+            $linkFlags += @('/LTCG','/OPT:REF','/OPT:ICF')
+        } else {
+            $flags += @('/Od','/Zi','/MTd')
+        }
         $objPrefix = $intermediate + '\'
         $executable = Join-Path $output 'TrayIndicator.exe'
         $sourceFiles = $sources | ForEach-Object { "src\$_.cpp" }
-        & cl.exe @flags ('/Fo'+$objPrefix) ('/Fe'+$executable) @sourceFiles $res /link /SUBSYSTEM:WINDOWS "/MACHINE:$architecture" /MANIFEST:NO /INCREMENTAL:NO
+        & cl.exe @flags ('/Fo'+$objPrefix) ('/Fe'+$executable) @sourceFiles $res /link @linkFlags
         if ($LASTEXITCODE -ne 0) { throw "Compilation or linking failed for $architecture." }
         & python tools\finalize_pe.py $executable
         if ($LASTEXITCODE -ne 0) { throw "PE verification failed for $architecture." }
         if ($BatteryTests) {
             $testBinary = Join-Path $intermediate 'battery_tests.exe'
             $testFlags = $flags | Where-Object { $_ -ne '/DNDEBUG' }
-            $testObjects = @('battery_devices','battery_policy','battery_icons','battery_history','battery_hid','battery_mobile') | ForEach-Object { Join-Path $intermediate "${_}.obj" }
-            & cl.exe @testFlags ('/Fo'+$objPrefix) ('/Fe'+$testBinary) tools\battery_tests.cpp @testObjects $res /link /SUBSYSTEM:CONSOLE "/MACHINE:$architecture" /INCREMENTAL:NO user32.lib gdi32.lib ole32.lib advapi32.lib shell32.lib
+            $testObjects = @('battery_devices','battery_policy','battery_icons','battery_history','battery_hid','battery_mobile','tones','config','overlay','advanced_ui','privacy','audio') | ForEach-Object { Join-Path $intermediate "${_}.obj" }
+            $testLinkFlags = @('/SUBSYSTEM:CONSOLE',"/MACHINE:$architecture",'/INCREMENTAL:NO')
+            if ($Configuration -eq 'Release') { $testLinkFlags += @('/LTCG','/OPT:REF','/OPT:ICF') }
+            & cl.exe @testFlags ('/Fo'+$objPrefix) ('/Fe'+$testBinary) tools\battery_tests.cpp @testObjects $res /link @testLinkFlags user32.lib gdi32.lib ole32.lib advapi32.lib shell32.lib comctl32.lib comdlg32.lib dwmapi.lib uxtheme.lib shcore.lib winmm.lib version.lib
             if ($LASTEXITCODE -ne 0) { throw "Native test build failed for $architecture." }
             & $testBinary --probe
             if ($LASTEXITCODE -ne 0) { throw "Native tests failed for $architecture." }

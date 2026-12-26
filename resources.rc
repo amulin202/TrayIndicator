@@ -1,49 +1,44 @@
-// Original artwork and icons; updated bilingual settings layout.
+// Original artwork (lossless PNG) and icons; bilingual settings layout and ComCtl32 v6 manifest.
 #pragma code_page(65001)
 #include <windows.h>
 #include <commctrl.h>
 #include "battery_art.rc"
 LANGUAGE 0, 0
+1 24 "src/app.manifest"
 LANGUAGE 0, 0
-132 2 "assets/bitmap_132.bmp"
+140 RCDATA "assets/bitmap_140.png"
 LANGUAGE 0, 0
-133 2 "assets/bitmap_133.bmp"
+141 RCDATA "assets/bitmap_141.png"
 LANGUAGE 0, 0
-140 2 "assets/bitmap_140.bmp"
+142 RCDATA "assets/bitmap_142.png"
 LANGUAGE 0, 0
-141 2 "assets/bitmap_141.bmp"
+143 RCDATA "assets/bitmap_143.png"
 LANGUAGE 0, 0
-142 2 "assets/bitmap_142.bmp"
+144 RCDATA "assets/bitmap_144.png"
 LANGUAGE 0, 0
-143 2 "assets/bitmap_143.bmp"
+145 RCDATA "assets/bitmap_145.png"
 LANGUAGE 0, 0
-144 2 "assets/bitmap_144.bmp"
+146 RCDATA "assets/bitmap_146.png"
 LANGUAGE 0, 0
-145 2 "assets/bitmap_145.bmp"
+147 RCDATA "assets/bitmap_147.png"
 LANGUAGE 0, 0
-146 2 "assets/bitmap_146.bmp"
+150 RCDATA "assets/bitmap_150.png"
 LANGUAGE 0, 0
-147 2 "assets/bitmap_147.bmp"
+151 RCDATA "assets/bitmap_151.png"
 LANGUAGE 0, 0
-150 2 "assets/bitmap_150.bmp"
+152 RCDATA "assets/bitmap_152.png"
 LANGUAGE 0, 0
-151 2 "assets/bitmap_151.bmp"
+153 RCDATA "assets/bitmap_153.png"
 LANGUAGE 0, 0
-152 2 "assets/bitmap_152.bmp"
+154 RCDATA "assets/bitmap_154.png"
 LANGUAGE 0, 0
-153 2 "assets/bitmap_153.bmp"
+155 RCDATA "assets/bitmap_155.png"
 LANGUAGE 0, 0
-154 2 "assets/bitmap_154.bmp"
+156 RCDATA "assets/bitmap_156.png"
 LANGUAGE 0, 0
-155 2 "assets/bitmap_155.bmp"
+157 RCDATA "assets/bitmap_157.png"
 LANGUAGE 0, 0
-156 2 "assets/bitmap_156.bmp"
-LANGUAGE 0, 0
-157 2 "assets/bitmap_157.bmp"
-LANGUAGE 0, 0
-161 2 "assets/bitmap_161.bmp"
-LANGUAGE 0, 0
-101 DIALOGEX 0, 0, 250, 196
+101 DIALOGEX 0, 0, 250, 210
 STYLE DS_SETFONT | DS_CONTROL | WS_CHILD
 EXSTYLE WS_EX_CONTROLPARENT
 CAPTION "设置"
@@ -60,39 +55,43 @@ BEGIN
     CONTROL "", 1010, "Button", 0x50010009, 50, 58, 12, 10, 0x00000000
     CONTROL "", 1011, "Button", 0x50010009, 74, 58, 12, 10, 0x00000000
     CONTROL "使用第二套托盘图标", 1025, "Button", 0x50010003, 94, 12, 146, 14, 0x00000000
-    CONTROL "Caps Lock 声音提示", 1022, "Button", 0x50010003, 94, 30, 146, 14, 0x00000000
+    CONTROL "锁定键提示音", 1022, "Button", 0x50010003, 94, 30, 82, 14, 0x00000000
+    LTEXT "音量(%)", 1036, 178, 32, 32, 12
+    EDITTEXT 1037, 212, 29, 28, 14, ES_NUMBER | ES_AUTOHSCROLL | WS_TABSTOP
     CONTROL "显示锁定键和音量提示", 1024, "Button", 0x50010003, 94, 48, 146, 14, 0x00000000
     CONTROL "自定义图片", 1021, "Button", 0x50010003, 94, 66, 146, 14, 0x00000000
     CONTROL "开机启动", 1023, "Button", 0x50010003, 10, 80, 108, 14, 0x00000000
     CONTROL "启动时开启 Num Lock", 1034, "Button", 0x50010003, 128, 80, 112, 14, 0x00000000
     CONTROL "任务栏滚轮调节音量", 1026, "Button", 0x50010003, 10, 98, 108, 14, 0x00000000
     CONTROL "Scroll Lock 切换静音", 1032, "Button", 0x50010003, 128, 98, 112, 14, 0x00000000
-    CONTROL "双击 Ctrl 查看锁定键状态", 1020, "Button", 0x50010003, 10, 120, 230, 14, 0x00000000
-    CONTROL "使用左 Ctrl（取消勾选则使用右 Ctrl）", 1033, "Button", 0x50010003, 22, 138, 218, 14, 0x00000000
+    CONTROL "Num / Scroll Lock 也播放提示音", 1038, "Button", 0x50010003, 10, 116, 230, 14, 0x00000000
+    CONTROL "双击 Ctrl 查看锁定键状态", 1020, "Button", 0x50010003, 10, 134, 230, 14, 0x00000000
+    CONTROL "使用左 Ctrl（取消勾选则使用右 Ctrl）", 1033, "Button", 0x50010003, 22, 152, 218, 14, 0x00000000
 END
 LANGUAGE 0, 0
-104 DIALOGEX 0, 0, 290, 246
+104 DIALOGEX 0, 0, 300, 260
 STYLE DS_SETFONT | DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
+EXSTYLE WS_EX_CONTROLPARENT
 CAPTION "设置"
 FONT 9, "Segoe UI", 400, 0, 1
 BEGIN
-    CONTROL "", 1090, "SysTabControl32", WS_TABSTOP, 6, 6, 278, 206
-    PUSHBUTTON "应用", 3, 114, 220, 50, 16
-    DEFPUSHBUTTON "确定", 1, 172, 220, 50, 16
-    PUSHBUTTON "取消", 2, 230, 220, 50, 16
+    CONTROL "", 1090, "SysTabControl32", WS_TABSTOP, 6, 6, 288, 220
+    PUSHBUTTON "应用", 3, 124, 234, 50, 16
+    DEFPUSHBUTTON "确定", 1, 182, 234, 50, 16
+    PUSHBUTTON "取消", 2, 240, 234, 50, 16
 END
 LANGUAGE 0, 0
-105 DIALOGEX 0, 0, 420, 242
+105 DIALOGEX 0, 0, 440, 242
 STYLE DS_SETFONT | WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME
 EXSTYLE WS_EX_TOOLWINDOW
 CAPTION "设备电量"
 FONT 9, "Segoe UI", 400, 0, 1
 BEGIN
-    CONTROL "", 1200, "SysListView32", WS_TABSTOP | WS_BORDER | LVS_REPORT | LVS_SINGLESEL | LVS_SHOWSELALWAYS, 6, 6, 408, 190
-    LTEXT "", 1201, 6, 201, 408, 14
-    PUSHBUTTON "刷新", 1202, 6, 219, 58, 16
-    PUSHBUTTON "暂停采集", 1203, 70, 219, 75, 16
-    PUSHBUTTON "关闭", 2, 350, 219, 62, 16
+    CONTROL "", 1200, "SysListView32", WS_TABSTOP | WS_BORDER | LVS_REPORT | LVS_SINGLESEL | LVS_SHOWSELALWAYS, 6, 6, 428, 190
+    LTEXT "", 1201, 6, 201, 428, 14
+    PUSHBUTTON "刷新", 1202, 6, 219, 54, 16
+    PUSHBUTTON "暂停采集", 1203, 66, 219, 70, 16
+    PUSHBUTTON "关闭", 2, 372, 219, 62, 16
 END
 LANGUAGE 0, 0
 102 DIALOGEX 0, 0, 81, 90
@@ -107,13 +106,13 @@ STYLE DS_SETFONT | DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
 CAPTION "关于 TrayIndicator"
 FONT 9, "Segoe UI", 400, 0, 1
 BEGIN
-    ICON 113, 1044, 10, 10, 24, 24
-    LTEXT "TrayIndicator", 1045, 44, 10, 196, 14
-    LTEXT "", 1046, 44, 28, 196, 12
-    LTEXT "开发：LmTec", 1040, 10, 10, 230, 12
-    LTEXT "基于：KeyboardIndicator", 1041, 10, 28, 230, 12
-    LTEXT "", 1042, 10, 46, 230, 42
-    DEFPUSHBUTTON "确定", 1, 190, 96, 50, 16
+    ICON 113, 1044, 8, 8, 24, 24
+    LTEXT "TrayIndicator", 1045, 40, 8, 202, 12
+    LTEXT "", 1046, 40, 22, 202, 12
+    LTEXT "开发：LmTec", 1040, 8, 40, 234, 12
+    LTEXT "基于：KeyboardIndicator", 1041, 8, 55, 234, 12
+    LTEXT "", 1042, 8, 70, 234, 24
+    DEFPUSHBUTTON "确定", 1, 192, 96, 50, 16
 END
 LANGUAGE 0, 0
 111 ICON "assets/icon_111.ico"
@@ -149,8 +148,8 @@ LANGUAGE 0, 0
 127 ICON "assets/icon_127.ico"
 LANGUAGE 4, 2
 1 VERSIONINFO
- FILEVERSION 1, 0, 0, 0
- PRODUCTVERSION 1, 0, 0, 0
+ FILEVERSION 1, 1, 0, 0
+ PRODUCTVERSION 1, 1, 0, 0
  FILEFLAGSMASK 0x17
  FILEFLAGS 0x0
  FILEOS 0x4
@@ -164,12 +163,12 @@ BEGIN
    VALUE "Comments", "TrayIndicator" "\0"
    VALUE "CompanyName", "流氓工作室" "\0"
    VALUE "FileDescription", "TrayIndicator" "\0"
-   VALUE "FileVersion", "1.0.0.0" "\0"
+   VALUE "FileVersion", "1.1.0.0" "\0"
    VALUE "InternalName", "TrayIndicator" "\0"
    VALUE "LegalCopyright", "Copyright (C) 2009-2010" "\0"
    VALUE "OriginalFilename", "TrayIndicator.exe" "\0"
    VALUE "ProductName", "TrayIndicator" "\0"
-   VALUE "ProductVersion", "1.0.0.0" "\0"
+   VALUE "ProductVersion", "1.1.0.0" "\0"
   END
  END
  BLOCK "VarFileInfo"
@@ -211,3 +210,5 @@ LANGUAGE 0, 0
 LANGUAGE 0, 0
 4001 RCDATA "assets/caplocknumlock/LICENSE.txt"
 4002 RCDATA "licenses/JXT-Lock-Indicator/LICENSE.txt"
+4003 RCDATA "licenses/Battery-Indicator/LICENSE.txt"
+4004 RCDATA "licenses/Windows-Battery-Indicator/LICENSE.txt"
