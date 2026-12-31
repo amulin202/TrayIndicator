@@ -29,6 +29,7 @@ __pycache__/
 /skin/
 /battery-history.json
 /hidden-windows.txt
+/native-ime-restore.ini
 
 # Reverse engineering databases
 *.i64

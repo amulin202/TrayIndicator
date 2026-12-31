@@ -21,6 +21,7 @@
 #include "dialog_layout.h"
 #include "fn_keys.h"
 #include "gdiplus_guard.h"
+#include "ime_indicator.h"
 #include "overlay.h"
 #include "privacy.h"
 #include "resource.h"
@@ -52,6 +53,9 @@ constexpr UINT kPhysicalMute = WM_APP + 23;
 constexpr UINT kLockChanged = WM_APP + 27;
 constexpr UINT kShowCtrlSummary = WM_APP + 28;
 constexpr UINT kSyncBlockedNumLock = WM_APP + 29;
+constexpr UINT kImeAnchorReady = WM_APP + 31;
+constexpr UINT kRefreshImeState = WM_APP + 32;
+constexpr UINT kRaiseImeBadge = WM_APP + 33;
 
 constexpr UINT_PTR kTimerHold = 3;
 constexpr UINT_PTR kTimerFade = 4;
@@ -65,6 +69,10 @@ constexpr UINT_PTR kTimerDeviceDebounce = 14;
 constexpr UINT_PTR kTimerBatteryFollowUp = 15;
 constexpr UINT_PTR kTimerTrayPromote = 16;
 constexpr UINT_PTR kTimerNotifyQueue = 17;
+constexpr UINT_PTR kTimerImePoll = 18;
+constexpr UINT_PTR kTimerImeKeyDelay = 19;
+constexpr UINT_PTR kTimerBadgePulse = 20;
+constexpr UINT_PTR kTimerEnforceLangBar = 21;
 
 constexpr ULONG_PTR kScrollSyncTag = 0x4b494d55;
 constexpr ULONG_PTR kStartupNumTag = 0x4b494e55;
@@ -141,6 +149,19 @@ std::set<std::wstring> promoteBaseline;
 int promoteAttempts = 0;
 std::deque<TrayNotice> noticeQueue;
 bool noticeActive = false;
+NativeInputIndicatorController nativeInputCtrl;
+NativeImeBadge nativeImeBadge;
+HWINEVENTHOOK fgEventHook = nullptr;
+HWINEVENTHOOK badgeEventHook = nullptr;
+HWINEVENTHOOK badgeMenuHook = nullptr;
+HWND lastExternalForeground = nullptr;
+int badgePulseRemaining = 0;
+int imeRefreshPulses = 0;
+HICON dynamicMainTrayIcon = nullptr;
+ImeSnapshot lastImeSnapshot{};
+bool lastImeDark = false;
+std::wstring lastImeColor;
+bool mainTrayAdded = false;
 
 INT_PTR CALLBACK OptionProc(HWND, UINT, WPARAM, LPARAM);
 INT_PTR CALLBACK AboutProc(HWND, UINT, WPARAM, LPARAM);
@@ -153,6 +174,7 @@ void RefreshPersistentTip();
 void OpenBatteryPanel();
 void OpenSettings(HWND owner);
 void ResetControlTap();
+void RestoreExternalForeground();
 LRESULT CALLBACK KeyboardProc(int, WPARAM, LPARAM);
 
 const Settings& TipSettings() { return previewSettings ? *previewSettings : settings; }
@@ -354,6 +376,7 @@ void ShowTip() {
     PositionOverlay(window, TipSettings(), locks, tipTransient, volumeTip);
     RenderCurrentOverlay();
     ShowWindow(window, SW_SHOWNOACTIVATE);
+    if (GetForegroundWindow() == window) RestoreExternalForeground();
     fadePhase = opacity < MaximumOpacity() ? FadePhase::In : FadePhase::Hold;
     if (fadePhase == FadePhase::In) SetTimer(window, kTimerFade, 15, FadeTimer);
     SetTimer(window, kTimerHold, TipSettings().osdDuration, HoldTimer);
@@ -474,29 +497,203 @@ std::wstring MainTrayTooltip() {
     return text.title + L" — Caps: " + st(2) + L" | Num: " + st(4) + L" | Scroll: " + st(1);
 }
 
-void RefreshTrayImage() {
+void DestroyDynamicMainIcon() {
+    if (dynamicMainTrayIcon) {
+        DestroyIcon(dynamicMainTrayIcon);
+        dynamicMainTrayIcon = nullptr;
+    }
+}
+
+bool IsExternalUserWindow(HWND hwnd) {
+    if (!hwnd || !IsWindow(hwnd) || !IsWindowVisible(hwnd)) return false;
+    DWORD pid = 0;
+    GetWindowThreadProcessId(hwnd, &pid);
+    if (!pid || pid == GetCurrentProcessId()) return false;
+    wchar_t cls[64]{};
+    if (!GetClassNameW(hwnd, cls, _countof(cls))) return false;
+    if (_wcsicmp(cls, L"Shell_TrayWnd") == 0 ||
+        _wcsicmp(cls, L"Shell_SecondaryTrayWnd") == 0 ||
+        _wcsicmp(cls, L"NotifyIconOverflowWindow") == 0 ||
+        _wcsicmp(cls, L"TopLevelWindowForOverflowXamlIsland") == 0 ||
+        _wcsicmp(cls, L"Progman") == 0 ||
+        _wcsicmp(cls, L"WorkerW") == 0) {
+        return false;
+    }
+    return true;
+}
+
+void RecordForegroundIfExternal(HWND hwnd) {
+    if (IsExternalUserWindow(hwnd)) lastExternalForeground = hwnd;
+}
+
+void RestoreExternalForeground() {
+    if (lastExternalForeground && IsExternalUserWindow(lastExternalForeground) &&
+        !IsIconic(lastExternalForeground)) {
+        if (SetForegroundWindow(lastExternalForeground)) return;
+    }
+    // Fallback: pick the top-most visible non-minimized external user window in Z-order.
+    for (HWND h = GetTopWindow(nullptr); h; h = GetWindow(h, GW_HWNDNEXT)) {
+        if (IsExternalUserWindow(h) && !IsIconic(h)) {
+            lastExternalForeground = h;
+            SetForegroundWindow(h);
+            return;
+        }
+    }
+}
+
+void CALLBACK ForegroundWinEventProc(HWINEVENTHOOK, DWORD event, HWND hwnd, LONG, LONG, DWORD, DWORD) {
+    if (event == EVENT_SYSTEM_FOREGROUND) {
+        RecordForegroundIfExternal(hwnd);
+        if (settings.imeTrayMode && !settings.independentTray) {
+            PostMessageW(window, kRefreshImeState, 0, 0);
+        }
+    }
+    if (settings.imeBadge && (locks & 2u)) {
+        nativeImeBadge.RaiseTopmostImmediate();
+    }
+}
+
+void CALLBACK BadgeWinEventProc(HWINEVENTHOOK, DWORD, HWND, LONG, LONG, DWORD, DWORD) {
+    if (settings.imeBadge && (locks & 2u)) {
+        nativeImeBadge.RaiseTopmostImmediate();
+    }
+}
+
+void UpdateBadgeEventHooks(bool active) {
+    if (!fgEventHook) {
+        fgEventHook = SetWinEventHook(
+            EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, nullptr, ForegroundWinEventProc,
+            0, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
+    }
+    if (!active) {
+        if (badgeEventHook) { UnhookWinEvent(badgeEventHook); badgeEventHook = nullptr; }
+        if (badgeMenuHook) { UnhookWinEvent(badgeMenuHook); badgeMenuHook = nullptr; }
+        return;
+    }
+    if (!badgeEventHook) {
+        badgeEventHook = SetWinEventHook(
+            EVENT_SYSTEM_MENUPOPUPSTART, EVENT_SYSTEM_CAPTUREEND, nullptr, BadgeWinEventProc,
+            0, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
+    }
+    if (!badgeMenuHook) {
+        DWORD explorerPid = 0;
+        if (HWND tb = FindWindowW(L"Shell_TrayWnd", nullptr)) {
+            GetWindowThreadProcessId(tb, &explorerPid);
+        }
+        if (explorerPid) {
+            badgeMenuHook = SetWinEventHook(
+                EVENT_OBJECT_REORDER, EVENT_OBJECT_REORDER, nullptr, BadgeWinEventProc,
+                explorerPid, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
+        }
+    }
+}
+
+void ConfigureImeFeatures() {
+    const bool hideNative = settings.imeTrayMode && !settings.independentTray;
+    const bool useBadge = settings.imeBadge && !hideNative;
+    nativeInputCtrl.SetHiddenAsync(hideNative);
+    if (hideNative) SetTimer(window, kTimerEnforceLangBar, 900, nullptr);
+    else KillTimer(window, kTimerEnforceLangBar);
+    nativeImeBadge.Configure(useBadge, settings.imeBadgeStyle, settings.activeIconColor);
+    nativeImeBadge.SetCapsState((locks & 2u) != 0);
+    UpdateBadgeEventHooks(useBadge);
+    KillTimer(window, kTimerImePoll);
+    if (settings.imeTrayMode) {
+        SetTimer(window, kTimerImePoll, 100, nullptr);
+    } else if (useBadge) {
+        SetTimer(window, kTimerImePoll, 120, nullptr);
+    }
+}
+
+HICON RefreshTrayImage(bool forceImeRender = false) {
+    HICON iconToDestroy = nullptr;
+    if (settings.imeTrayMode && !settings.independentTray) {
+        const bool dark = SystemDark(true);
+        const auto snap = QueryForegroundImeState((locks & 2u) != 0, &lastImeSnapshot, settings.language);
+        if (forceImeRender || !dynamicMainTrayIcon || snap != lastImeSnapshot ||
+            dark != lastImeDark || settings.activeIconColor != lastImeColor) {
+            if (HICON nextIcon = RenderImeTrayIcon(snap, dark, settings.activeIconColor)) {
+                iconToDestroy = dynamicMainTrayIcon;
+                dynamicMainTrayIcon = nextIcon;
+                lastImeSnapshot = snap;
+                lastImeDark = dark;
+                lastImeColor = settings.activeIconColor;
+            }
+        }
+        tray.hIcon = dynamicMainTrayIcon;
+        const auto tip = FormatImeTrayTooltip(lastImeSnapshot, locks, settings.language);
+        lstrcpynW(tray.szTip, tip.c_str(), 128);
+        return iconToDestroy;
+    }
+    iconToDestroy = dynamicMainTrayIcon;
+    dynamicMainTrayIcon = nullptr;
     tray.hIcon = static_cast<HICON>(LoadImageW(
         instance, MAKEINTRESOURCEW((settings.second ? 120 : 111) + (locks & 7)),
         IMAGE_ICON, 0, 0, LR_SHARED | LR_DEFAULTSIZE));
     const auto tip = MainTrayTooltip();
     lstrcpynW(tray.szTip, tip.c_str(), 128);
+    return iconToDestroy;
 }
 
-void AddTrayIcon() {
+void AddTrayIcon(bool forceImeRender = false) {
+    nativeImeBadge.SetCapsState((locks & 2u) != 0);
     tray.cbSize = sizeof(tray);
     tray.hWnd = window;
     tray.uID = 1;
     tray.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP;
     tray.uCallbackMessage = kTrayMessage;
-    RefreshTrayImage();
     if (settings.independentTray) {
-        Shell_NotifyIconW(NIM_DELETE, &tray);
+        if (mainTrayAdded) Shell_NotifyIconW(NIM_DELETE, &tray);
+        mainTrayAdded = false;
+        DestroyDynamicMainIcon();
         UpdateIndependentTrays();
         return;
     }
     RemoveIndependentTrays();
-    if (Shell_NotifyIconW(NIM_ADD, &tray)) StartTrayPromotion();
-    else Shell_NotifyIconW(NIM_MODIFY, &tray);
+    if (settings.hideDefaultTray && !settings.imeTrayMode) {
+        if (mainTrayAdded) Shell_NotifyIconW(NIM_DELETE, &tray);
+        mainTrayAdded = false;
+        DestroyDynamicMainIcon();
+        return;
+    }
+    HICON staleIcon = RefreshTrayImage(forceImeRender);
+    if (!tray.hIcon) {
+        if (staleIcon) DestroyIcon(staleIcon);
+        return;
+    }
+    if (!mainTrayAdded) {
+        if (Shell_NotifyIconW(NIM_ADD, &tray)) {
+            mainTrayAdded = true;
+            StartTrayPromotion();
+        } else if (Shell_NotifyIconW(NIM_MODIFY, &tray)) {
+            mainTrayAdded = true;
+        }
+    } else if (!Shell_NotifyIconW(NIM_MODIFY, &tray)) {
+        if (Shell_NotifyIconW(NIM_ADD, &tray)) {
+            mainTrayAdded = true;
+            StartTrayPromotion();
+        }
+    }
+    // Destroy previous dynamic HICON only AFTER Shell_NotifyIconW has copied the new icon.
+    if (staleIcon) DestroyIcon(staleIcon);
+}
+
+void PollImeStateAndBadge() {
+    const unsigned actualLocks = ReadLocks();
+    if (actualLocks != locks) {
+        locks = actualLocks;
+        AddTrayIcon(true);
+    } else if (settings.imeTrayMode && !settings.independentTray) {
+        const bool dark = SystemDark(true);
+        const auto snap = QueryForegroundImeState((locks & 2u) != 0, &lastImeSnapshot, settings.language);
+        if (!dynamicMainTrayIcon || snap != lastImeSnapshot || dark != lastImeDark ||
+            settings.activeIconColor != lastImeColor) {
+            AddTrayIcon(true);
+        }
+    }
+    if (settings.imeBadge) {
+        nativeImeBadge.EnsureTopmostAndVisibility();
+    }
 }
 
 void UpdateTray() {
@@ -791,7 +988,9 @@ void Resynchronize(bool reinstall) {
         keyboardHook = SetWindowsHookExW(WH_KEYBOARD_LL, KeyboardProc, instance, 0);
         ConfigurePolling();
     }
-    AddTrayIcon();
+    AddTrayIcon(true);
+    ConfigureImeFeatures();
+    nativeImeBadge.RequestAnchorRefresh();
     RefreshBatteryTray(true);
     batteryMonitor.Refresh();
     RefreshPersistentTip();
@@ -920,6 +1119,11 @@ LRESULT CALLBACK KeyboardProc(int code, WPARAM message, LPARAM parameter) {
         pressedAt[vk] = 0;
         if (vk == VK_NUMLOCK || vk == VK_CAPITAL || vk == VK_SCROLL)
             PostMessageW(window, kRefreshLocks, 0, 0);
+        else if (settings.imeTrayMode &&
+                 (vk == VK_LSHIFT || vk == VK_RSHIFT || vk == VK_SHIFT || vk == VK_SPACE ||
+                  vk == VK_LWIN || vk == VK_RWIN || vk == VK_LMENU || vk == VK_RMENU ||
+                  vk == VK_KANA || vk == VK_KANJI || vk == VK_CONVERT || vk == VK_NONCONVERT))
+            PostMessageW(window, kRefreshImeState, 0, 0);
         if (vk == selectedControl) {
             if (settings.control && controlHeld && !controlChord) {
                 const DWORD now = GetTickCount();
@@ -948,11 +1152,20 @@ bool IsTaskbarWindow(HWND under) {
 }
 
 LRESULT CALLBACK MouseProc(int code, WPARAM message, LPARAM parameter) {
-    if (settings.volume && code == HC_ACTION && message == WM_MOUSEWHEEL && parameter) {
+    if (code == HC_ACTION && parameter) {
         const auto* mouse = reinterpret_cast<const MSLLHOOKSTRUCT*>(parameter);
-        if (IsTaskbarWindow(WindowFromPoint(mouse->pt))) {
-            PostMessageW(window, kAdjustVolume, static_cast<WPARAM>(HIWORD(mouse->mouseData)), 0);
-            return 1;
+        if (settings.imeBadge && (locks & 2u) &&
+            (message == WM_RBUTTONDOWN || message == WM_RBUTTONUP ||
+             message == WM_LBUTTONDOWN || message == WM_LBUTTONUP)) {
+            if (IsTaskbarWindow(WindowFromPoint(mouse->pt))) {
+                PostMessageW(window, kRaiseImeBadge, 0, 0);
+            }
+        }
+        if (settings.volume && message == WM_MOUSEWHEEL) {
+            if (IsTaskbarWindow(WindowFromPoint(mouse->pt))) {
+                PostMessageW(window, kAdjustVolume, static_cast<WPARAM>(HIWORD(mouse->mouseData)), 0);
+                return 1;
+            }
         }
     }
     return CallNextHookEx(nullptr, code, message, parameter);
@@ -1095,7 +1308,7 @@ void SwitchLanguage(UiLanguage language) {
     text = LoadText(language);
     if (optionsDialog && IsWindow(optionsDialog)) LocalizeOptions(optionsDialog);
     if (aboutDialog && IsWindow(aboutDialog)) LocalizeAbout(aboutDialog);
-    AddTrayIcon();
+    AddTrayIcon(true);
     LocalizeAuxiliary(language);
     if (IsWindowVisible(window)) RenderCurrentOverlay();
     RefreshBatteryTray();
@@ -1193,6 +1406,8 @@ bool CommitSettings(HWND dialog, const Settings& next) {
     }
     const bool trayChanged = next.independentTray != settings.independentTray ||
                              next.trayKeys != settings.trayKeys ||
+                             next.imeTrayMode != settings.imeTrayMode ||
+                             next.hideDefaultTray != settings.hideDefaultTray ||
                              next.activeIconColor != settings.activeIconColor;
     settings = next;
     fnBlocker.Configure(settings.disableKeys && settings.blockFn);
@@ -1201,6 +1416,7 @@ bool CommitSettings(HWND dialog, const Settings& next) {
     LoadSkin();
     previewSettings.reset();
     ConfigurePolling();
+    ConfigureImeFeatures();
     batteryMonitor.Configure(BatteryConfiguration());
     RefreshBatteryTray(true);
     UpdateBatteryPanel(settings, batteryPaused);
@@ -1208,14 +1424,17 @@ bool CommitSettings(HWND dialog, const Settings& next) {
     if (!settings.display) HideTip();
     volumeTip = false;
     smartTip = true;
-    UpdateTray();
+    AddTrayIcon(true);
+    if (settings.display) ShowTip();
     if (settings.scrollKey) SyncScrollMute();
     return true;
 }
 
 void OpenSettings(HWND owner) {
+    RecordForegroundIfExternal(GetForegroundWindow());
     Settings draft = settings;
     EditSettings(owner, draft, OptionProc, CommitSettings);
+    if (GetForegroundWindow() == window) RestoreExternalForeground();
 }
 
 INT_PTR CALLBACK AboutProc(HWND dialog, UINT message, WPARAM wp, LPARAM) {
@@ -1242,6 +1461,7 @@ INT_PTR CALLBACK AboutProc(HWND dialog, UINT message, WPARAM wp, LPARAM) {
 }
 
 void PopupMenu(HWND owner) {
+    RecordForegroundIfExternal(GetForegroundWindow());
     POINT cursor{};
     GetCursorPos(&cursor);
     HMENU menu = CreatePopupMenu();
@@ -1272,10 +1492,18 @@ void PopupMenu(HWND owner) {
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
     InsertMenuW(menu, UINT_MAX, MF_BYPOSITION, IDM_EXIT, text.exit.c_str());
     SetForegroundWindow(owner);
-    TrackPopupMenu(menu, TPM_RIGHTBUTTON, cursor.x, cursor.y, 0, owner, nullptr);
+    const UINT cmd = static_cast<UINT>(TrackPopupMenu(
+        menu, TPM_RIGHTBUTTON | TPM_RETURNCMD, cursor.x, cursor.y, 0, owner, nullptr));
     PostMessageW(owner, WM_NULL, 0, 0);
     batteryMenu = nullptr;
     DestroyMenu(menu);
+
+    // Execute the selected command first, then immediately return foreground focus
+    // to the user's application window (after any OSD ShowTip) so TrayIndicator's
+    // hidden/OSD dialog never holds foreground focus for the 2s OSD duration.
+    const bool opensOwnDialog = (cmd == IDM_OPTION || cmd == IDM_ABOUT || cmd == IDM_BATTERY_PANEL || cmd == IDM_EXIT);
+    if (cmd) SendMessageW(owner, WM_COMMAND, cmd, 0);
+    if (!opensOwnDialog) RestoreExternalForeground();
 }
 
 void HandleBossToggle() {
@@ -1292,6 +1520,10 @@ void HandleBossToggle() {
 }
 
 void CleanupOnShutdown() {
+    if (fgEventHook) { UnhookWinEvent(fgEventHook); fgEventHook = nullptr; }
+    UpdateBadgeEventHooks(false);
+    nativeImeBadge.Stop();
+    nativeInputCtrl.Restore();
     fnBlocker.Stop();
     privacy.Restore(true);
     batteryMonitor.Stop();
@@ -1302,8 +1534,13 @@ void CleanupOnShutdown() {
 INT_PTR CALLBACK MainProc(HWND dialog, UINT message, WPARAM wp, LPARAM lp) {
     if (taskbarCreated && message == taskbarCreated) {
         locks = ReadLocks();
-        promoteBaseline = TrayIconPromoter::CaptureBaseline();
-        AddTrayIcon();
+        mainTrayAdded = false;
+        RecordForegroundIfExternal(GetForegroundWindow());
+    promoteBaseline = TrayIconPromoter::CaptureBaseline();
+        UpdateBadgeEventHooks(false);
+        UpdateBadgeEventHooks(settings.imeBadge && !(settings.imeTrayMode && !settings.independentTray));
+        AddTrayIcon(true);
+        nativeImeBadge.RequestAnchorRefresh();
         batteryTrayVisible = false;
         RefreshBatteryTray(true);
         StartTrayPromotion();
@@ -1328,12 +1565,15 @@ INT_PTR CALLBACK MainProc(HWND dialog, UINT message, WPARAM wp, LPARAM lp) {
         return TRUE;
     case WM_SETTINGCHANGE:
     case WM_THEMECHANGED:
-        AddTrayIcon();
+        AddTrayIcon(true);
+        nativeImeBadge.Configure(settings.imeBadge, settings.imeBadgeStyle, settings.activeIconColor);
+        nativeImeBadge.RequestAnchorRefresh();
         RefreshBatteryTray(true);
         RefreshPersistentTip();
         return TRUE;
     case WM_DISPLAYCHANGE:
     case WM_DPICHANGED:
+        nativeImeBadge.RequestAnchorRefresh();
         if (!dragging && IsWindowVisible(window)) {
             PositionOverlay(window, TipSettings(), locks, tipTransient, volumeTip);
             RenderCurrentOverlay();
@@ -1377,10 +1617,13 @@ INT_PTR CALLBACK MainProc(HWND dialog, UINT message, WPARAM wp, LPARAM lp) {
         case kTimerPrivacyPoll:
             privacy.Poll();
             return TRUE;
-        case kTimerRefreshLocks:
+        case kTimerRefreshLocks: {
             KillTimer(window, kTimerRefreshLocks);
-            locks = ReadLocks();
-            AddTrayIcon();
+            const unsigned actual = ReadLocks();
+            if (actual != locks) {
+                locks = actual;
+                AddTrayIcon();
+            }
             if (!tipTransient) RefreshPersistentTip();
             else if (!volumeTip && settings.osdMode == 2) {
                 if (!OverlayMask(TipSettings(), locks, true)) HideTip();
@@ -1392,6 +1635,7 @@ INT_PTR CALLBACK MainProc(HWND dialog, UINT message, WPARAM wp, LPARAM lp) {
                 }
             }
             return TRUE;
+        }
         case kTimerResync:
             KillTimer(window, kTimerResync);
             Resynchronize(true);
@@ -1420,6 +1664,22 @@ INT_PTR CALLBACK MainProc(HWND dialog, UINT message, WPARAM wp, LPARAM lp) {
             return TRUE;
         case kTimerNotifyQueue:
             DispatchNextNotice();
+            return TRUE;
+        case kTimerImePoll:
+            PollImeStateAndBadge();
+            return TRUE;
+        case kTimerImeKeyDelay:
+            PollImeStateAndBadge();
+            if (--imeRefreshPulses <= 0) KillTimer(window, kTimerImeKeyDelay);
+            else SetTimer(window, kTimerImeKeyDelay, 50, nullptr);
+            return TRUE;
+        case kTimerBadgePulse:
+            nativeImeBadge.RaiseTopmostImmediate();
+            if (--badgePulseRemaining <= 0) KillTimer(window, kTimerBadgePulse);
+            return TRUE;
+        case kTimerEnforceLangBar:
+            KillTimer(window, kTimerEnforceLangBar);
+            nativeInputCtrl.EnforceHiddenIfManaged();
             return TRUE;
         }
         break;
@@ -1520,13 +1780,16 @@ INT_PTR CALLBACK MainProc(HWND dialog, UINT message, WPARAM wp, LPARAM lp) {
         RemoveIndependentTrays();
         RemoveBatteryTray();
         batteryRenderer.reset();
-        Shell_NotifyIconW(NIM_DELETE, &tray);
+        if (mainTrayAdded) Shell_NotifyIconW(NIM_DELETE, &tray);
+        mainTrayAdded = false;
+        DestroyDynamicMainIcon();
         if (keyboardHook) { UnhookWindowsHookEx(keyboardHook); keyboardHook = nullptr; }
         if (mouseHook) { UnhookWindowsHookEx(mouseHook); mouseHook = nullptr; }
         for (UINT_PTR timer : {kTimerHold, kTimerFade, kTimerControl, kTimerPoll, kTimerResync,
                                kTimerRefreshLocks, kTimerPhysicalMute, kTimerPrivacyPoll,
                                kTimerDeviceDebounce, kTimerBatteryFollowUp, kTimerTrayPromote,
-                               kTimerNotifyQueue})
+                               kTimerNotifyQueue, kTimerImePoll, kTimerImeKeyDelay,
+                               kTimerBadgePulse, kTimerEnforceLangBar})
             KillTimer(dialog, timer);
         ReleaseGraphics();
         PostQuitMessage(0);
@@ -1617,6 +1880,19 @@ INT_PTR CALLBACK MainProc(HWND dialog, UINT message, WPARAM wp, LPARAM lp) {
         return TRUE;
     case kSyncBlockedNumLock:
         SyncBlockedNumLockFirmware();
+        return TRUE;
+    case kImeAnchorReady:
+        nativeImeBadge.ApplyPendingAnchors();
+        return TRUE;
+    case kRefreshImeState:
+        PollImeStateAndBadge();
+        imeRefreshPulses = 2;
+        SetTimer(window, kTimerImeKeyDelay, 25, nullptr);
+        return TRUE;
+    case kRaiseImeBadge:
+        nativeImeBadge.RaiseTopmostImmediate();
+        badgePulseRemaining = 6;
+        SetTimer(window, kTimerBadgePulse, 25, nullptr);
         return TRUE;
     case kShowTip: ShowTip(); return TRUE;
     case kHideTip: HideTip(); return TRUE;
@@ -1711,8 +1987,12 @@ int Run(HINSTANCE module) {
     hidNotify = RegisterInterfaceNotify(window, hidGuid);
     bthNotify = RegisterInterfaceNotify(window, kGuidBthPort);
 
+    RecordForegroundIfExternal(GetForegroundWindow());
     promoteBaseline = TrayIconPromoter::CaptureBaseline();
-    AddTrayIcon();
+    nativeInputCtrl.RecoverIfNeeded(settings.imeTrayMode && !settings.independentTray);
+    nativeImeBadge.Start(window, kImeAnchorReady);
+    ConfigureImeFeatures();
+    AddTrayIcon(true);
     privacy.Recover();
     SetTimer(window, kTimerPrivacyPoll, 250, nullptr);
     fnBlocker.Configure(settings.disableKeys && settings.blockFn);

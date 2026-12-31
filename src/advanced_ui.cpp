@@ -372,9 +372,12 @@ void LayoutAdvanced(HWND d, bool center = false) {
         textWidth(IDC_BATT_STYLE_LBL) + 8 + 120,
         textWidth(IDC_QUIET_HOURS) + 22 + 28 + 12 + 28
     });
-    for (int id : {1116, 1119, 1120, 1126, 1132, 1133, 1134, IDC_WIN11_PROMOTE, IDC_BATT_SYSTEM,
+    for (int id : {1116, 1119, 1120, 1126, 1132, 1133, 1134, IDC_WIN11_PROMOTE,
+                   IDC_IME_MODE_LBL, IDC_HIDE_DEF_TRAY, IDC_BATT_SYSTEM,
                    IDC_BATT_AUTO_LOW, IDC_BATT_FULL_ALERT, IDC_BOSS_MUTE, IDC_BOSS_PAUSE})
-        contentWidth = std::max(contentWidth, textWidth(id) + 16);
+        contentWidth = std::max(contentWidth, textWidth(id) + 20);
+    for (int id : {IDC_IME_MODE_NONE, IDC_IME_MODE_COVER, IDC_IME_MODE_TRISTATE})
+        contentWidth = std::max(contentWidth, textWidth(id) + 28);
 
     int tabsWidth = 0;
     for (int i = 0; i < 6; ++i) {
@@ -432,23 +435,29 @@ void LayoutAdvanced(HWND d, bool center = false) {
             bottom = 224;
         } else if (page == 2) {
             place(1120, 16, 28, width - 32, 14);
-            for (int i = 0; i < 3; ++i) place(1121 + i, 26, 46 + i * 16, width - 42, 14);
-            int y = note(1160, 98) + 8;
+            for (int i = 0; i < 3; ++i) place(1121 + i, 26 + i * (keyWidth + 6), 45, keyWidth, 14);
+            int y = note(1160, 62) + 8;
+            place(IDC_IME_MODE_LBL, 16, y, width - 32, 12); y += 14;
+            place(IDC_IME_MODE_NONE, 24, y, width - 40, 14); y += 16;
+            place(IDC_IME_MODE_COVER, 24, y, width - 40, 14); y += 16;
+            place(IDC_IME_MODE_TRISTATE, 24, y, width - 40, 14); y += 18;
+            place(IDC_HIDE_DEF_TRAY, 16, y, width - 32, 14); y += 17;
+            y = note(IDC_IME_MODE_NOTE, y) + 7;
             const int colorLabelW = textWidth(IDC_ACTIVE_COLOR_LBL) + 6;
             place(IDC_ACTIVE_COLOR_LBL, 16, y + 3, colorLabelW, 12);
             place(IDC_ACTIVE_COLOR, 16 + colorLabelW + 4, y, right - (16 + colorLabelW + 4), 100);
-            y += 22;
-            place(IDC_WIN11_PROMOTE, 16, y, width - 32, 14);
             y += 20;
+            place(IDC_WIN11_PROMOTE, 16, y, width - 32, 14);
+            y += 18;
             place(1161, 16, y + 3, width - 32 - field - 8, 12);
             place(1125, right - field, y, field, 16);
-            y += 24;
+            y += 21;
             place(1126, 16, y, width - 32, 14);
-            y += 18;
+            y += 17;
             const int winWidth = textWidth(1128) + 14;
             place(1127, 16, y, width - 32 - winWidth - 10, 16);
             place(1128, right - winWidth, y, winWidth, 14);
-            bottom = note(1162, y + 22);
+            bottom = note(1162, y + 20);
         } else if (page == 3) {
             int y = 28;
             place(1163, 16, y + 3, width - 32 - field - 8, 12); place(1130, right - field, y, field, 16); y += 20;
@@ -648,6 +657,16 @@ bool Collect(HWND d, Advanced& c, Settings& next) {
     next.osdPinned &= next.osdKeys;
     next.osdDraggable = Checked(d, 1116);
     next.independentTray = Checked(d, 1120);
+    next.imeBadge = Checked(d, IDC_IME_MODE_COVER);
+    next.imeTrayMode = Checked(d, IDC_IME_MODE_TRISTATE);
+    next.hideDefaultTray = Checked(d, IDC_HIDE_DEF_TRAY);
+    if (next.independentTray) {
+        next.imeTrayMode = false;
+        next.hideDefaultTray = false;
+    } else if (next.imeTrayMode) {
+        next.imeBadge = false;
+        next.hideDefaultTray = false;
+    }
     next.win11TrayPromote = Checked(d, IDC_WIN11_PROMOTE);
     next.hotkeyEnabled = Checked(d, 1126);
     const auto hotkey = SendDlgItemMessageW(d, 1127, HKM_GETHOTKEY, 0, 0);
@@ -753,10 +772,14 @@ INT_PTR CALLBACK AdvancedProc(HWND d, UINT message, WPARAM wp, LPARAM lp) {
         auto label = [&](int page, int id, const wchar_t* zh, const wchar_t* en) { return Add(d, *c, page, id, L"Static", SS_LEFT, zh, en); };
         auto combo = [&](int page, int id) { return Add(d, *c, page, id, WC_COMBOBOXW, CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL); };
         auto edit = [&](int page, int id, int value) { auto h = Add(d, *c, page, id, WC_EDITW, ES_NUMBER | ES_AUTOHSCROLL | WS_TABSTOP); Number(d, id, value); return h; };
-        auto check = [&](int page, int id, const wchar_t* zh, const wchar_t* en, bool value) {
-            auto h = Add(d, *c, page, id, L"Button", BS_AUTOCHECKBOX | WS_TABSTOP, zh, en);
+        auto check = [&](int page, int id, const wchar_t* zh, const wchar_t* en, bool value, DWORD extra = 0) {
+            auto h = Add(d, *c, page, id, L"Button", BS_AUTOCHECKBOX | WS_TABSTOP | extra, zh, en);
             Check(d, id, value);
             return h;
+        };
+        auto radio = [&](int page, int id, const wchar_t* zh, const wchar_t* en, bool firstInGroup) {
+            return Add(d, *c, page, id, L"Button",
+                       BS_AUTORADIOBUTTON | (firstInGroup ? (WS_GROUP | WS_TABSTOP) : 0), zh, en);
         };
 
         // Page 1 (OSD)
@@ -784,7 +807,17 @@ INT_PTR CALLBACK AdvancedProc(HWND d, UINT message, WPARAM wp, LPARAM lp) {
         check(1, 1120, L"为各锁定键显示独立托盘图标", L"Use separate tray icons for lock keys", c->draft.independentTray);
         for (int i = 0; i < 3; ++i) check(1, 1121 + i, names[i], names[i], (c->draft.trayKeys & bits[i]) != 0);
         label(1, 1160, L"单击独立图标切换按键；右键仍打开主菜单。", L"Click a separate icon to toggle its key; right-click opens the menu.");
-        label(1, IDC_ACTIVE_COLOR_LBL, L"独立图标激活颜色", L"Active icon color");
+        label(1, IDC_IME_MODE_LBL, L"输入法与 Caps Lock 显示方式（Win11 极简模式）", L"Input method && Caps Lock indicator (minimal tray)");
+        radio(1, IDC_IME_MODE_NONE, L"关闭（仅显示常规锁定键图标）", L"Off (standard lock-key icon only)", true);
+        radio(1, IDC_IME_MODE_COVER, L"覆盖原生输入法图标（大写时无缝显示 A，点击穿透）", L"Cover native IME icon (show A on Caps Lock, click-through)", false);
+        radio(1, IDC_IME_MODE_TRISTATE, L"三态合一图标（中 / 英 / A，自动隐藏并可恢复原生图标）", L"Tri-state icon (中 / EN / A, auto-hides && restores native icon)", false);
+        const int imeChoice = (c->draft.imeTrayMode && !c->draft.independentTray) ? IDC_IME_MODE_TRISTATE
+                            : c->draft.imeBadge ? IDC_IME_MODE_COVER : IDC_IME_MODE_NONE;
+        CheckRadioButton(d, IDC_IME_MODE_NONE, IDC_IME_MODE_TRISTATE, imeChoice);
+        check(1, IDC_HIDE_DEF_TRAY, L"隐藏默认锁定键托盘图标（重开程序可唤起设置）", L"Hide default lock-key tray icon (relaunch app for settings)", c->draft.hideDefaultTray, WS_GROUP);
+        label(1, IDC_IME_MODE_NOTE, L"「覆盖原生」搭配「隐藏默认图标」可实现 0 新增图标；「三态合一」替代主图标并与独立/隐藏互斥。",
+              L"Pair \"Cover native\" with \"Hide default icon\" for 0 added icons; tri-state replaces the main icon.");
+        label(1, IDC_ACTIVE_COLOR_LBL, L"独立图标激活颜色", L"Separate icon active color");
         combo(1, IDC_ACTIVE_COLOR);
         check(1, IDC_WIN11_PROMOTE, L"Windows 11 首次自动显示到任务栏托盘", L"Auto-show icons on Windows 11 taskbar on first run", c->draft.win11TrayPromote);
         label(1, 1161, L"状态校验间隔（秒，0 表示自动 1 秒兜底）", L"State check interval (seconds, 0 = auto 1 s)");
@@ -985,6 +1018,26 @@ INT_PTR CALLBACK AdvancedProc(HWND d, UINT message, WPARAM wp, LPARAM lp) {
                                             L"Keyboard hook unavailable; capture did not start."));
             }
             LayoutAdvanced(d);
+            return TRUE;
+        case 1120:
+            if (Checked(d, 1120)) {
+                Check(d, IDC_HIDE_DEF_TRAY, false);
+                if (Checked(d, IDC_IME_MODE_TRISTATE))
+                    CheckRadioButton(d, IDC_IME_MODE_NONE, IDC_IME_MODE_TRISTATE, IDC_IME_MODE_NONE);
+            }
+            return TRUE;
+        case IDC_IME_MODE_TRISTATE:
+            if (Checked(d, IDC_IME_MODE_TRISTATE)) {
+                Check(d, 1120, false);
+                Check(d, IDC_HIDE_DEF_TRAY, false);
+            }
+            return TRUE;
+        case IDC_HIDE_DEF_TRAY:
+            if (Checked(d, IDC_HIDE_DEF_TRAY)) {
+                Check(d, 1120, false);
+                if (Checked(d, IDC_IME_MODE_TRISTATE))
+                    CheckRadioButton(d, IDC_IME_MODE_NONE, IDC_IME_MODE_TRISTATE, IDC_IME_MODE_NONE);
+            }
             return TRUE;
         case 1326: RefreshApplications(d, *c, true); return TRUE;
         }

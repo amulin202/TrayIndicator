@@ -1,13 +1,14 @@
 # TrayIndicator
 由于工作用笔记本没有CapsLK指示灯，家里台式机键盘没有NUM指示灯，网上很多软件都有类似功能，但是喜欢KeyboardIndicator小巧简单及交互显示图标，于是基于KeyboardIndicator进行修复改造，借鉴其他开源项目部分功能。
 
-Windows 托盘工具：显示键盘锁定键状态、外接与本机设备电量、系统音量与静音，并提供按键禁用和老板键。基于 KeyboardIndicator 的行为还原，以原生 Win32 / C++20 实现，静态链接零外部运行库依赖（不加壳，x86 约 594 KB / x64 约 713 KB），内置简体中文与 English。
+Windows 托盘工具：显示键盘锁定键与输入法大小写状态、外接与本机设备电量、系统音量与静音，并提供按键禁用和老板键。基于 KeyboardIndicator 的行为还原，以原生 Win32 / C++20 实现，静态链接零外部运行库依赖（不加壳，x86 约 632 KB / x64 约 761 KB），内置简体中文与 English。
 
 ## 当前功能
 
 | 功能 | 用法与行为 |
 | --- | --- |
-| 锁定键提示 | 显示 Caps Lock、Num Lock、Scroll Lock 状态，主托盘悬停显示三键实时状态；支持独立托盘图标（含绿色 / 单色 / Windows 强调色自适配及 Win11 首次自动显示）、可调音量柔和提示音（可选覆盖 Num / Scroll Lock）、启动时开启 Num Lock、双击指定侧 Ctrl 查看状态，以及重复启动自动唤起设置窗口 |
+| 锁定键提示 | 显示 Caps Lock、Num Lock、Scroll Lock 状态，主托盘悬停显示三键实时状态；支持独立托盘图标（含绿色 / 单色 / Windows 强调色自适配及 Win11 首次自动显示）、隐藏默认锁定键托盘图标、可调音量柔和提示音（可选覆盖 Num / Scroll Lock）、启动时开启 Num Lock、双击指定侧 Ctrl 查看状态，以及重复启动自动唤起设置窗口 |
+| 输入法与大写（Win11 极简） | 在「设置 → 托盘」提供单选互斥切换：**① 覆盖原生输入法图标**（通过后台 UIA 定位主/副屏原生输入指示器，大写时实时采样任务栏背景无缝覆盖纯单色 1px 细线 `A`，点击穿透、防右键切回且支持全屏避让，搭配「隐藏默认锁定键托盘图标」可实现 0 新增图标）；**② 三态合一图标**（直载 Windows 原装 `ChsIME.exe` 的 `中`/`英` 资源并匹配原生单色细线 `A`，无冻结自动隐藏系统原生输入法图标且不弹出桌面语言栏，退出/关闭/异常重启自动还原） |
 | 浮层（OSD） | 32 位预乘 Alpha 抗锯齿圆角分层浮层；支持经典图片、横排或竖排；切换时提示、常驻或只显示已开启状态；可调主题、缩放、透明度、时长、显示器、位置及固定按键，支持拖动定位（预览拖动不保存） |
 | 音量与静音 | 任务栏滚轮调节音量（缓存 Core Audio 端点）；可选 Scroll Lock 联动静音；物理静音键提示读取真实音频端点状态，显示扬声器、声波、静音标记、数值百分比与音量条，兼容仅报静音不报音量的虚拟声卡 |
 | 设备电量 | 汇总系统 PnP、并行 BLE GATT（支持 `0x2A19` 与 BAS 1.1 `0x2BED`、SIG `0x010D`/`0x010E` 左右耳描述符）、标准 HID（含 1-bit Button 充电位）、WGI / XInput、WPD、已授权 Android ADB 及可选本机/笔记本系统电池；支持 800ms 插拔防抖与连接后 5 秒二次补采，并支持 `%LOCALAPPDATA%\TrayIndicator\profiles\*.json` 外部声明式外设扩展 |
@@ -49,6 +50,7 @@ Fn 拦截只适用于 Windows 能收到的系统 Fn 事件。由键盘固件内�
   - `config.ini`：界面、提示音、托盘、快捷键、按键禁用、设备别名/隐藏与老板键配置。
   - `battery-history.json`：电量历史，用于放电趋势估算。
   - `hidden-windows.txt`：老板键窗口恢复记录。
+  - `native-ime-restore.ini`：三态合一模式隐藏系统原生输入法图标时的自动恢复备份（退出或关闭时自动清理）。
   - `profiles\*.json`（可选）：外部 HID Feature Report 外设配置。
 
 ## 从源码构建
@@ -67,4 +69,4 @@ Fn 拦截只适用于 Windows 能收到的系统 Fn 事件。由键盘固件内�
 
 ## 自动构建与 Release 发布
 
-[GitHub Actions 工作流](.github/workflows/build.yml) 对 x86 / x64 分别执行 Release 构建。每次推送到 `main` 均自动构建；两种架构全部成功后，自动发布到仓库的 **Releases** 页面（按 EXE 版本资源生成 `v1.1.0.0` 标签），提供独立 EXE、包含 README 和许可证的 ZIP 完整包以及 SHA-256 校验文件。
+[GitHub Actions 工作流](.github/workflows/build.yml) 对 x86 / x64 分别执行 Release 构建。每次推送到 `main` 均自动构建；两种架构全部成功后，自动发布到仓库的 **Releases** 页面（按 EXE 版本资源生成 `v1.2.0.0` 标签，并自动提取 `CHANGELOG.md` 对应版本说明），提供独立 EXE、包含 README 和许可证的 ZIP 完整包以及 SHA-256 校验文件。

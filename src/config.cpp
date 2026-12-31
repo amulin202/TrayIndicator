@@ -204,6 +204,10 @@ Settings LoadSettings() {
     s.osdCustomPosition = flag(L"OsdCustomPosition", false);
     s.osdMonitor = Read(L"Setting", L"OsdMonitor", L"", file);
     s.independentTray = flag(L"IndependentTray", false);
+    s.imeBadge = flag(L"ImeBadge", false);
+    s.imeBadgeStyle = number(L"ImeBadgeStyle", 0, 0, 2);
+    s.imeTrayMode = flag(L"ImeTrayMode", false);
+    s.hideDefaultTray = flag(L"HideDefaultTray", false);
     s.trayKeys = number(L"TrayKeys", 7, 1, 7);
     s.pollSeconds = number(L"PollSeconds", 10, 0, 60);
     s.activeIconColor = Read(L"Setting", L"ActiveIconColor", L"Green", file);
@@ -285,7 +289,9 @@ bool SaveSettings(const Settings& s) {
         {L"Scrollkey", s.scrollKey}, {L"Rlctrl", s.leftControl},
         {L"NumLockOnStartup", s.numLockOnStartup},
         {L"OsdDraggable", s.osdDraggable}, {L"OsdCustomPosition", s.osdCustomPosition},
-        {L"IndependentTray", s.independentTray}, {L"Win11TrayPromote", s.win11TrayPromote},
+        {L"IndependentTray", s.independentTray}, {L"ImeBadge", s.imeBadge},
+        {L"ImeTrayMode", s.imeTrayMode}, {L"HideDefaultTray", s.hideDefaultTray},
+        {L"Win11TrayPromote", s.win11TrayPromote},
         {L"HotkeyEnabled", s.hotkeyEnabled}, {L"ConnectionAlerts", s.connectionAlerts},
         {L"BatteryHistory", s.batteryHistory}, {L"BatteryAlerts", s.batteryAlerts},
         {L"IncludeSystemBattery", s.includeSystemBattery}, {L"BatteryAutoLowest", s.batteryAutoLowest},
@@ -302,7 +308,7 @@ bool SaveSettings(const Settings& s) {
         {L"OsdMode", s.osdMode}, {L"OsdLayout", s.osdLayout}, {L"OsdScale", s.osdScale},
         {L"OsdOpacity", s.osdOpacity}, {L"OsdDuration", s.osdDuration}, {L"OsdTheme", s.osdTheme},
         {L"OsdKeys", s.osdKeys}, {L"OsdPinned", s.osdPinned}, {L"OsdX", s.osdX}, {L"OsdY", s.osdY},
-        {L"TrayKeys", s.trayKeys}, {L"PollSeconds", s.pollSeconds},
+        {L"TrayKeys", s.trayKeys}, {L"ImeBadgeStyle", s.imeBadgeStyle}, {L"PollSeconds", s.pollSeconds},
         {L"HotkeyModifiers", s.hotkeyModifiers}, {L"HotkeyKey", s.hotkeyKey},
         {L"LowBatteryThreshold", s.lowBatteryThreshold},
         {L"BatteryRefreshSeconds", s.batteryRefreshSeconds},

@@ -12,7 +12,7 @@ $devcmd = Join-Path $vsPath 'Common7\Tools\VsDevCmd.bat'
 $architectures = if ($Platform -eq 'All') { @('x86','x64') } else { @($Platform) }
 $originalEnvironment = @{}
 Get-ChildItem Env: | ForEach-Object { $originalEnvironment[$_.Name] = $_.Value }
-$sources = @('main','config','audio','tones','battery_devices','battery_policy','battery_icons','battery_history','battery_hid','battery_mobile','advanced_ui','overlay','privacy','fn_keys')
+$sources = @('main','config','audio','tones','battery_devices','battery_policy','battery_icons','battery_history','battery_hid','battery_mobile','advanced_ui','overlay','privacy','fn_keys','ime_indicator')
 
 function Verify-PeBinary([string]$Path, [string]$ExpectedArch) {
     $bytes = [System.IO.File]::ReadAllBytes($Path)
@@ -68,10 +68,10 @@ try {
             if (!(Test-Path 'tests\battery_tests.cpp')) { throw 'tests\battery_tests.cpp not found.' }
             $testBinary = Join-Path $intermediate 'battery_tests.exe'
             $testFlags = $flags | Where-Object { $_ -ne '/DNDEBUG' }
-            $testObjects = @('battery_devices','battery_policy','battery_icons','battery_history','battery_hid','battery_mobile','tones','config','overlay','advanced_ui','privacy','audio') | ForEach-Object { Join-Path $intermediate "${_}.obj" }
+            $testObjects = @('battery_devices','battery_policy','battery_icons','battery_history','battery_hid','battery_mobile','tones','config','overlay','advanced_ui','privacy','audio','ime_indicator') | ForEach-Object { Join-Path $intermediate "${_}.obj" }
             $testLinkFlags = @('/SUBSYSTEM:CONSOLE',"/MACHINE:$architecture",'/INCREMENTAL:NO')
             if ($Configuration -eq 'Release') { $testLinkFlags += @('/LTCG','/OPT:REF','/OPT:ICF') }
-            & cl.exe @testFlags ('/Fo'+$objPrefix) ('/Fe'+$testBinary) tests\battery_tests.cpp @testObjects $res /link @testLinkFlags user32.lib gdi32.lib ole32.lib advapi32.lib shell32.lib comctl32.lib comdlg32.lib dwmapi.lib uxtheme.lib shcore.lib winmm.lib version.lib
+            & cl.exe @testFlags ('/Fo'+$objPrefix) ('/Fe'+$testBinary) tests\battery_tests.cpp @testObjects $res /link @testLinkFlags user32.lib gdi32.lib ole32.lib oleaut32.lib advapi32.lib shell32.lib comctl32.lib comdlg32.lib dwmapi.lib uxtheme.lib shcore.lib winmm.lib version.lib imm32.lib gdiplus.lib
             if ($LASTEXITCODE -ne 0) { throw "Native test build failed for $architecture." }
             & $testBinary --probe
             if ($LASTEXITCODE -ne 0) { throw "Native tests failed for $architecture." }

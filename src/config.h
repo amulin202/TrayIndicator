@@ -30,6 +30,10 @@ struct Settings {
     bool osdDraggable = false, osdCustomPosition = false;
     std::wstring osdMonitor;
     bool independentTray = false;
+    bool imeBadge = false;
+    int imeBadgeStyle = 0; // 0=Seamless cover replacing native glyph
+    bool imeTrayMode = false;
+    bool hideDefaultTray = false;
     int trayKeys = 7, pollSeconds = 10;
     std::wstring activeIconColor = L"Green";
     bool win11TrayPromote = true;
