@@ -157,6 +157,7 @@ void DrawLockContent(HDC dc, const RECT& client, const Settings& s, unsigned loc
 }
 
 unsigned OverlayMask(const Settings& s, unsigned locks, bool transient) {
+    if (s.osdMode == 3) return 0;
     const unsigned mask = s.osdMode == 1 ? 7 : s.osdMode == 2 ? locks : transient ? 7 : 0;
     return (mask | s.osdPinned) & s.osdKeys & 7;
 }

@@ -366,7 +366,7 @@ void CALLBACK FadeTimer(HWND, UINT, UINT_PTR, DWORD) {
 
 void ShowTip() {
     tipTransient = true;
-    if (!volumeTip && !OverlayMask(TipSettings(), locks, true)) { HideTip(); return; }
+    if (TipSettings().osdMode == 3 || (!volumeTip && !OverlayMask(TipSettings(), locks, true))) { HideTip(); return; }
     if (!(volumeTip ? DrawVolumeTip() : DrawLockTip())) return;
     frameReady = true;
     KillTimer(window, kTimerHold);
@@ -463,7 +463,9 @@ NOTIFYICONDATAW NotificationBase() {
     if (settings.independentTray) {
         for (const auto& item : keyTrays) if (item.hIcon) return item;
     }
-    return tray;
+    if (mainTrayAdded) return tray;
+    if (batteryTrayVisible) return batteryTray;
+    return {};
 }
 
 void DispatchNextNotice() {
@@ -475,11 +477,13 @@ void DispatchNextNotice() {
     auto item = std::move(noticeQueue.front());
     noticeQueue.pop_front();
     auto notice = NotificationBase();
-    notice.uFlags = NIF_INFO;
-    notice.dwInfoFlags = item.flags | NIIF_RESPECT_QUIET_TIME;
-    lstrcpynW(notice.szInfoTitle, item.title.c_str(), 64);
-    lstrcpynW(notice.szInfo, item.body.c_str(), 256);
-    Shell_NotifyIconW(NIM_MODIFY, &notice);
+    if (notice.cbSize) {
+        notice.uFlags = NIF_INFO;
+        notice.dwInfoFlags = item.flags | NIIF_RESPECT_QUIET_TIME;
+        lstrcpynW(notice.szInfoTitle, item.title.c_str(), 64);
+        lstrcpynW(notice.szInfo, item.body.c_str(), 256);
+        Shell_NotifyIconW(NIM_MODIFY, &notice);
+    }
     noticeActive = true;
     SetTimer(window, kTimerNotifyQueue, 3500, nullptr);
 }

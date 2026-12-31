@@ -190,13 +190,13 @@ Settings LoadSettings() {
     s.batteryDeviceId = Read(L"Setting", L"BatteryDeviceId", L"", file);
     s.batteryDeviceName = Read(L"Setting", L"BatteryDeviceName", L"", file);
     s.location = Read(L"Setting", L"Locate", L"rb", file);
-    s.osdMode = number(L"OsdMode", 0, 0, 2);
+    s.osdMode = number(L"OsdMode", 0, 0, 3);
     s.osdLayout = number(L"OsdLayout", 0, 0, 2);
     s.osdScale = number(L"OsdScale", 100, 50, 300);
     s.osdOpacity = number(L"OsdOpacity", 71, 20, 100);
     s.osdDuration = number(L"OsdDuration", 2000, 500, 10000);
     s.osdTheme = number(L"OsdTheme", 0, 0, 2);
-    s.osdKeys = number(L"OsdKeys", 7, 1, 7);
+    s.osdKeys = number(L"OsdKeys", 7, 0, 7);
     s.osdPinned = number(L"OsdPinned", 0, 0, 7);
     s.osdX = number(L"OsdX", 100, -32768, 32767);
     s.osdY = number(L"OsdY", 100, -32768, 32767);
@@ -208,7 +208,7 @@ Settings LoadSettings() {
     s.imeBadgeStyle = number(L"ImeBadgeStyle", 0, 0, 2);
     s.imeTrayMode = flag(L"ImeTrayMode", false);
     s.hideDefaultTray = flag(L"HideDefaultTray", false);
-    s.trayKeys = number(L"TrayKeys", 7, 1, 7);
+    s.trayKeys = number(L"TrayKeys", 7, 0, 7);
     s.pollSeconds = number(L"PollSeconds", 10, 0, 60);
     s.activeIconColor = Read(L"Setting", L"ActiveIconColor", L"Green", file);
     if (s.activeIconColor.empty()) s.activeIconColor = L"Green";

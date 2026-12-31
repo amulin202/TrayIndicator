@@ -584,7 +584,7 @@ void LocalizeAdvanced(HWND d, Advanced& c, bool first = false) {
     const int theme = first ? c.draft.osdTheme : Selected(d, 1107);
     const int activeColor = first ? ActiveColorIndex(c.draft.activeIconColor) : Selected(d, IDC_ACTIVE_COLOR);
     const int battStyle = first ? c.draft.batteryIconStyle : Selected(d, IDC_BATT_STYLE);
-    Combo(d, 1101, {Tr(l, L"切换时显示", L"Show on change"), Tr(l, L"始终显示", L"Always visible"), Tr(l, L"仅开启时显示", L"Show enabled locks")}, mode);
+    Combo(d, 1101, {Tr(l, L"切换时显示", L"Show on change"), Tr(l, L"始终显示", L"Always visible"), Tr(l, L"仅开启时显示", L"Show enabled locks"), Tr(l, L"全不显示", L"Never show")}, std::clamp(mode, 0, 3));
     Combo(d, 1102, {Tr(l, L"经典图片", L"Classic artwork"), Tr(l, L"文字横排", L"Horizontal labels"), Tr(l, L"文字竖排", L"Vertical labels")}, layout);
     Combo(d, 1107, {Tr(l, L"跟随系统", L"System"), Tr(l, L"浅色", L"Light"), Tr(l, L"深色", L"Dark")}, theme);
     Combo(d, IDC_ACTIVE_COLOR, {Tr(l, L"经典绿色", L"Green"), Tr(l, L"单色（跟随任务栏）", L"Monochrome"), Tr(l, L"Windows 强调色", L"Windows accent")}, activeColor);
@@ -607,7 +607,7 @@ void LocalizeAdvanced(HWND d, Advanced& c, bool first = false) {
 
 bool Collect(HWND d, Advanced& c, Settings& next) {
     next = c.draft;
-    next.osdMode = Selected(d, 1101);
+    next.osdMode = std::clamp(Selected(d, 1101), 0, 3);
     next.osdLayout = Selected(d, 1102);
     next.osdTheme = Selected(d, 1107);
     next.activeIconColor = ActiveColorFromIndex(Selected(d, IDC_ACTIVE_COLOR));
@@ -648,11 +648,6 @@ bool Collect(HWND d, Advanced& c, Settings& next) {
         if (Checked(d, 1110 + i)) next.osdKeys |= bits[i];
         if (Checked(d, 1113 + i)) next.osdPinned |= bits[i];
         if (Checked(d, 1121 + i)) next.trayKeys |= bits[i];
-    }
-    if (!next.osdKeys || !next.trayKeys) {
-        MessageBoxW(d, Tr(next.language, L"请至少保留一个锁定键。", L"Keep at least one lock key selected."),
-                    L"TrayIndicator", MB_OK | MB_ICONINFORMATION);
-        return false;
     }
     next.osdPinned &= next.osdKeys;
     next.osdDraggable = Checked(d, 1116);
