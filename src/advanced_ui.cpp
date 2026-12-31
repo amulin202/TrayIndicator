@@ -652,6 +652,14 @@ bool Collect(HWND d, Advanced& c, Settings& next) {
     next.osdPinned &= next.osdKeys;
     next.osdDraggable = Checked(d, 1116);
     next.independentTray = Checked(d, 1120);
+    if (next.independentTray && !next.trayKeys) {
+        MessageBoxW(d, Tr(next.language, L"启用独立托盘图标时，请至少勾选一个锁定键。",
+                          L"Select at least one lock key when separate tray icons are enabled."),
+                    L"TrayIndicator", MB_OK | MB_ICONINFORMATION);
+        TabCtrl_SetCurSel(GetDlgItem(d, IDC_SETTINGS_TABS), 2);
+        Page(d, c);
+        return false;
+    }
     next.imeBadge = Checked(d, IDC_IME_MODE_COVER);
     next.imeTrayMode = Checked(d, IDC_IME_MODE_TRISTATE);
     next.hideDefaultTray = Checked(d, IDC_HIDE_DEF_TRAY);
