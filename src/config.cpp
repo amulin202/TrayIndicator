@@ -516,16 +516,34 @@ std::wstring StartupLinkTarget(const std::wstring& path) {
     return target;
 }
 
+bool IsOwnedExecutableName(const std::wstring& targetPath) {
+    if (targetPath.empty()) return false;
+    const auto currentExe = ExecutablePath();
+    if (!currentExe.empty() && _wcsicmp(targetPath.c_str(), currentExe.c_str()) == 0) return true;
+    const auto filename = FileNamePart(targetPath);
+    if (filename.size() < 4 || _wcsicmp(filename.c_str() + filename.size() - 4, L".exe") != 0)
+        return false;
+    return StartsWithI(filename, L"TrayIndicator") || StartsWithI(filename, L"KeyboardIndicator");
+}
+
 bool OwnedStartupLink(const std::wstring& path) {
-    const auto name = StartupLinkTarget(path);
-    const auto slash = name.find_last_of(L"\\/");
-    const auto filename = name.c_str() + (slash == std::wstring::npos ? 0 : slash + 1);
-    return _wcsicmp(filename, L"TrayIndicator.exe") == 0 ||
-           _wcsicmp(filename, L"KeyboardIndicator.exe") == 0;
+    if (path.empty() || _waccess(path.c_str(), 0) < 0) return false;
+    const auto target = StartupLinkTarget(path);
+    if (IsOwnedExecutableName(target)) return true;
+    // If our own TrayIndicator.lnk is broken/orphaned (empty or missing target), allow reclaiming it.
+    if (_wcsicmp(FileNamePart(path).c_str(), L"TrayIndicator.lnk") == 0 &&
+        (target.empty() || _waccess(target.c_str(), 0) < 0)) {
+        return true;
+    }
+    return false;
 }
 
 bool RemoveStartupLink(const std::wstring& path) {
     if (!OwnedStartupLink(path)) return true;
+    const DWORD attrs = GetFileAttributesW(path.c_str());
+    if (attrs != INVALID_FILE_ATTRIBUTES && (attrs & FILE_ATTRIBUTE_READONLY)) {
+        SetFileAttributesW(path.c_str(), attrs & ~FILE_ATTRIBUTE_READONLY);
+    }
     return DeleteFileW(path.c_str()) != FALSE;
 }
 }
@@ -547,7 +565,13 @@ bool UpdateAutoStart(const Settings& s) {
         return userRemoved && legacyUserRemoved;
     }
     RemoveStartupLink(commonLink);
-    if (_waccess(userLink.c_str(), 0) >= 0 && !OwnedStartupLink(userLink)) return false;
+    if (_waccess(userLink.c_str(), 0) >= 0) {
+        if (!OwnedStartupLink(userLink)) return false;
+        const DWORD attrs = GetFileAttributesW(userLink.c_str());
+        if (attrs != INVALID_FILE_ATTRIBUTES && (attrs & FILE_ATTRIBUTE_READONLY)) {
+            SetFileAttributesW(userLink.c_str(), attrs & ~FILE_ATTRIBUTE_READONLY);
+        }
+    }
     ComPointer<IShellLinkW> link;
     if (FAILED(CoCreateInstance(CLSID_ShellLink, nullptr, CLSCTX_INPROC_SERVER,
                                 IID_PPV_ARGS(link.put())))) return false;
