@@ -60,10 +60,8 @@ function Read-Release([string]$Tag) {
 }
 $tag = "v$version"
 $existing = Read-Release $tag
-if ($existing -and $existing.targetCommitish -ne $sourceCommit) {
-    $tag = "v$version-build.$buildNumber"
-    $existing = Read-Release $tag
-}
+$tagSha = & gh api "repos/$repository/git/ref/tags/$tag" --jq .object.sha 2>$null
+if ($LASTEXITCODE -ne 0) { $tagSha = $null }
 $changelogSection = ''
 $repoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $changelogPath = Join-Path $repoRoot 'CHANGELOG.md'
@@ -104,18 +102,33 @@ $notes = @"
 "@
 $notesFile = Join-Path $OutputDirectory 'release-notes.md'
 $notes | Set-Content -LiteralPath $notesFile -Encoding utf8NoBOM
+$expectedNames = @($releaseFiles | ForEach-Object { Split-Path -Leaf $_ })
 if ($existing) {
-    $missing = @($releaseFiles | Where-Object { (Split-Path -Leaf $_) -notin @($existing.assets.name) })
-    if (!$existing.isDraft -and $missing.Count -eq 0) {
-        Write-Output "Release already contains all assets: $($existing.url)"
+    $missing = @($expectedNames | Where-Object { $_ -notin @($existing.assets.name) })
+    if (!$existing.isDraft -and $existing.targetCommitish -eq $sourceCommit -and $tagSha -eq $sourceCommit -and $missing.Count -eq 0) {
+        Write-Output "Release already up to date: $($existing.url)"
         return
     }
-    if ($existing.isImmutable) { throw 'Existing immutable release is missing expected assets' }
+    if ($existing.isImmutable) { throw 'Existing immutable release cannot be updated' }
+    if ($tagSha -and $tagSha -ne $sourceCommit) {
+        & gh api -X PATCH "repos/$repository/git/refs/tags/$tag" -f "sha=$sourceCommit" -F force=true | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw "Failed to update tag $tag" }
+    }
+    foreach ($asset in @($existing.assets)) {
+        if ($asset.name -notin $expectedNames) {
+            & gh release delete-asset $tag $asset.name --repo $repository --yes
+            if ($LASTEXITCODE -ne 0) { throw "Failed to delete stale asset $($asset.name)" }
+        }
+    }
     & gh release upload $tag @releaseFiles --repo $repository --clobber
     if ($LASTEXITCODE -ne 0) { throw 'Release upload failed' }
-    & gh release edit $tag --repo $repository --draft=false --latest --notes-file $notesFile
+    & gh release edit $tag --repo $repository --target $sourceCommit --title "TrayIndicator $version" --draft=false --latest --notes-file $notesFile
     if ($LASTEXITCODE -ne 0) { throw 'Release publication failed' }
 } else {
+    if ($tagSha -and $tagSha -ne $sourceCommit) {
+        & gh api -X PATCH "repos/$repository/git/refs/tags/$tag" -f "sha=$sourceCommit" -F force=true | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw "Failed to update tag $tag" }
+    }
     & gh release create $tag @releaseFiles --repo $repository --target $sourceCommit --title "TrayIndicator $version" --notes-file $notesFile --latest
     if ($LASTEXITCODE -ne 0) { throw 'Release creation failed' }
 }

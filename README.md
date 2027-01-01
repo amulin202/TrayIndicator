@@ -69,4 +69,4 @@ Fn 拦截只适用于 Windows 能收到的系统 Fn 事件。由键盘固件内�
 
 ## 自动构建与 Release 发布
 
-[GitHub Actions 工作流](.github/workflows/build.yml) 对 x86 / x64 分别执行 Release 构建。每次推送到 `main` 均自动构建；两种架构全部成功后，自动发布到仓库的 **Releases** 页面（按 EXE 版本资源生成 `v1.3.0.0` 标签，并自动提取 `CHANGELOG.md` 对应版本说明），提供独立 EXE、包含 README 和许可证的 ZIP 完整包以及 SHA-256 校验文件。
+[GitHub Actions 工作流](.github/workflows/build.yml) 对 x86 / x64 分别执行 Release 构建。每次推送到 `main` 均自动构建；两种架构全部成功后，自动发布到仓库的 **Releases** 页面（按 EXE 版本资源生成 `v1.3.0.0` 标签，同版本再次推送时覆盖更新原 Release，并自动提取 `CHANGELOG.md` 对应版本说明），提供独立 EXE、包含 README 和许可证的 ZIP 完整包以及 SHA-256 校验文件。
